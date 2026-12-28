@@ -1,4 +1,5 @@
 /** Import des exports CSV courants. Les colonnes sont reconnues par leur nom, pas par le logiciel d'origine. */
+import { parseOtp, type Otp } from '../crypto/otp';
 import { KeyguardError } from '../errors';
 import type { Account, Category } from '../types';
 import { normalizeUrl, type AccountInput } from '../vault/accounts';
@@ -28,7 +29,7 @@ export function parseCsv(text: string): string[][] {
 
 const COLUMNS = {
   name: ['name', 'title'], url: ['url', 'login_uri', 'website', 'web site'], username: ['username', 'login_username', 'login', 'user name'],
-  password: ['password', 'login_password'], notes: ['notes', 'note', 'extra'],
+  password: ['password', 'login_password'], notes: ['notes', 'note', 'extra'], otp: ['login_totp', 'otpauth', 'totp', 'otp'],
 };
 
 const GUESS: [RegExp, Category][] = [
@@ -46,7 +47,7 @@ export function readExport(text: string, existing: Account[]): ImportPreview {
   const [head, ...rows] = parseCsv(text);
   const names = (head ?? []).map(h => h.trim().toLowerCase());
   const col = (k: keyof typeof COLUMNS) => names.findIndex(n => COLUMNS[k].includes(n));
-  const at = { name: col('name'), url: col('url'), username: col('username'), password: col('password'), notes: col('notes') };
+  const at = { name: col('name'), url: col('url'), username: col('username'), password: col('password'), notes: col('notes'), otp: col('otp') };
   if (at.password < 0 || (at.url < 0 && at.name < 0)) throw new KeyguardError('invalid_import');
 
   const seen = new Set(existing.map(a => keyOf(a, a.current.value)));
@@ -63,8 +64,11 @@ export function readExport(text: string, existing: Account[]): ImportPreview {
     seen.add(k);
     const name = get('name').trim() || (url ? new URL(url).hostname.replace(/^www\./, '') : username || 'Sans nom');
     // Une adresse qu'on ne sait pas ouvrir (android://…) est gardée en note plutôt que perdue.
-    const notes = [get('notes'), raw && !url ? `Adresse d’origine : ${raw}` : ''].filter(Boolean).join('\n');
-    out.accounts.push({ name, url, username, password, notes, category: GUESS.find(([re]) => re.test(`${name} ${url}`))?.[1] ?? 'other' });
+    let otp: Otp | undefined, otpNote = '';
+    const key = get('otp').trim();
+    if (key) try { otp = parseOtp(key); } catch { otpNote = `Clé 2FA non reconnue : ${key}`; }
+    const notes = [get('notes'), otpNote, raw && !url ? `Adresse d’origine : ${raw}` : ''].filter(Boolean).join('\n');
+    out.accounts.push({ name, url, username, password, notes, ...(otp && { otp }), category: GUESS.find(([re]) => re.test(`${name} ${url}`))?.[1] ?? 'other' });
   }
   return out;
 }

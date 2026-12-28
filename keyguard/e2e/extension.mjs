@@ -87,6 +87,15 @@ await step('jamais validé à la place de l’utilisateur, ni compté comme réu
   await app.getByRole('button', { name: 'Le nouveau fonctionne' }).waitFor();
   if (await shownPassword(app) !== live) throw new Error('ancien mot de passe perdu');
 }, app);
+await step('code 2FA : rempli dans le champ prévu, jamais ailleurs', async () => {
+  const site = createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(q.url === '/code' ? '<input name=q><input autocomplete=one-time-code>' : '<input name=promo_code>'); });
+  await new Promise(ok => site.listen(0, '127.0.0.1', ok)); const at = `http://127.0.0.1:${site.address().port}/`;
+  await addAccount(app, { name: 'Avec 2FA', url: at, username: 'c', password: 'x-y-z', otp: 'JBSW Y3DP EHPK 3PXP' });
+  const p = await ctx.newPage(); await p.goto(at + 'code'); await popupFill(p, 'Avec 2FA', 'Remplir le code 2FA');
+  const v = await p.evaluate(() => [...document.querySelectorAll('input')].map(e => e.value)); if (v[0] || !/^\d{6}$/.test(v[1])) throw new Error(v.join());
+  await p.goto(at); const said = await popupFill(p, 'Avec 2FA', 'Remplir le code 2FA'); if (await p.locator('input').inputValue() || !/Code actuel : \d{6}/.test(said)) throw new Error(said);
+  await p.close(); site.close(); await app.bringToFront();
+}, app);
 shop.close();
 
 // --- Services réels, s'ils sont fournis : <NOM>_URL, <NOM>_USER, <NOM>_PASSWORD ------------------------

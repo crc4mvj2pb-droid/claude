@@ -2,6 +2,7 @@
  * Fusion de deux versions d'un même compte. Règle unique : aucun mot de passe connu d'un des deux
  * appareils ne disparaît. Ce qui est dépassé va dans l'historique ; ce qui est douteux est soumis à l'utilisateur.
  */
+import { sameOtp } from '../crypto/otp';
 import type { Account, Secret } from '../types';
 import { assertNoCredentialLoss, secretsOf } from '../vault/guard';
 
@@ -32,11 +33,19 @@ const descends = (x: Account, y: Account) => x.rotation.state === 'idle' && y.ro
   && !y.candidate && !y.quarantine.length && x.history.some(s => s.id === y.current.id) && !y.history.some(s => s.id === x.current.id)
   && (y.current.verifiedAt ?? 0) <= x.current.createdAt;
 
+/** Une clé 2FA ajoutée d'un côté ne disparaît pas parce que l'autre a renommé le compte. Remplacée, elle reste à part. */
+function mergeOtp(newer: Account, older: Account): Pick<Account, 'otp' | 'otpOld'> {
+  const retired = (a: Account, b: Account) => !!b.otp && (a.otpOld ?? []).some(o => sameOtp(o, b.otp));
+  const otp = newer.otp ? (retired(older, newer) && older.otp ? older.otp : newer.otp) : older.otp && !retired(newer, older) ? older.otp : null;
+  const all = [newer.otp, older.otp, ...(newer.otpOld ?? []), ...(older.otpOld ?? [])].filter(o => !!o);
+  return { otp, otpOld: all.filter((o, i) => !sameOtp(o, otp) && all.findIndex(x => sameOtp(x, o)) === i) };
+}
+
 /** Les deux appareils ont modifié ce compte. `newer` ne départage que les champs sans risque (nom, notes, fréquence…). */
 export function reconcile(newer: Account, older: Account): Account {
   const both = [newer, older] as const;
   const merge = (lead: Account, other: Account): Account => ({
-    ...newer,
+    ...newer, ...(newer.otp || older.otp || newer.otpOld || older.otpOld ? mergeOtp(newer, older) : {}),
     current: lead.current, candidate: lead.candidate, quarantine: lead.quarantine, history: lead.history,
     rotation: { ...lead.rotation, // Un ajout ponctuel déjà mené à bien sur un appareil ne doit pas être repris par l'autre.
       enabled: newer.rotation.queued && !lead.rotation.queued ? lead.rotation.enabled : lead.rotation.queued ? true : newer.rotation.enabled, everyDays: newer.rotation.everyDays },

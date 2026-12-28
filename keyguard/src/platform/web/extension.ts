@@ -21,8 +21,8 @@ export async function requestOrigin(url: string): Promise<boolean> {
   try { const u = new URL(url); return await chromeApi().permissions.request({ origins: [`${u.protocol}//${u.hostname}/*`] }); } catch { return false; }
 }
 
-export type Ask = { type: 'kg:find'; host: string } | { type: 'kg:secret' | 'kg:change'; host: string; id: string };
-export interface Found { items: { id: string; name: string; username: string; pending: boolean; change: boolean }[] }
+export type Ask = { type: 'kg:find'; host: string } | { type: 'kg:secret' | 'kg:change' | 'kg:otp'; host: string; id: string };
+export interface Found { items: { id: string; name: string; username: string; pending: boolean; change: boolean; otp: boolean }[] }
 
 /** Seule la fenêtre de l'extension est écoutée : ni les pages web, ni un script injecté. */
 export function onAsk(handler: (m: Ask) => unknown) {
@@ -31,6 +31,7 @@ export function onAsk(handler: (m: Ask) => unknown) {
     const c = chromeApi().runtime;
     if (sender.id !== c.id || sender.url?.split(/[?#]/)[0] !== c.getURL('popup.html')) return undefined;
     const r = handler(m as Ask);
+    if (r instanceof Promise) { void r.then(reply, () => reply(undefined)); return true; }
     if (r !== undefined) reply(r);
     return undefined;
   });

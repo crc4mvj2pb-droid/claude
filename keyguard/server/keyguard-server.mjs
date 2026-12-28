@@ -19,9 +19,9 @@ import { fileURLToPath } from 'node:url';
 
 const MAX_BODY = 25 * 1024 * 1024;
 const COLLECTIONS = new Set(['accounts', 'operations', 'events', 'notifications', 'settings', 'devices', 'monitor']);
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const SECURITY = {
-  'Content-Security-Policy': "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.pwnedpasswords.com https://haveibeenpwned.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.pwnedpasswords.com https://haveibeenpwned.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Opener-Policy': 'same-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 };
@@ -87,18 +87,21 @@ export function createKeyguardServer({ dataDir, registrationKey, webRoot, hibpKe
   async function api(req, id, action, url) {
     const token = /^Bearer (.{20,200})$/.exec(req.headers.authorization ?? '')?.[1];
     if (!token) throw new Http(401);
+    // L'identité d'abord : un inconnu ne doit pas pouvoir faire garder 25 Mo en mémoire.
+    const known = v => v && timingSafeEqual(Buffer.from(v.token, 'hex'), sha(token));
+    if (req.method === 'POST' && action === '') { if (!same(String(req.headers['x-registration-key'] ?? ''), registrationKey)) throw new Http(403); }
+    else if (!known(await load(id))) throw new Http(401);
     const input = req.method === 'POST' ? await body(req) : null;
     return exclusive(id, async () => {
       const v = await load(id);
       if (req.method === 'POST' && action === '') {
-        if (!same(String(req.headers['x-registration-key'] ?? ''), registrationKey)) throw new Http(403);
         if (v) throw new Http(409);
         if (!validHeader(input.header, id)) throw new Http(400);
         await save(id, { token: sha(token).toString('hex'), seq: 1, header: { seq: 1, value: input.header }, records: {} });
         return { seq: 1 };
       }
       // Même réponse pour un coffre absent ou un mauvais jeton.
-      if (!v || !timingSafeEqual(Buffer.from(v.token, 'hex'), sha(token))) throw new Http(401);
+      if (!known(v)) throw new Http(401);
       if (req.method === 'DELETE' && action === '') { await rm(file(id)); return {}; }
       if (req.method === 'POST' && action === 'rekey') {
         const { token: next, header, records } = input;
@@ -154,7 +157,7 @@ export function createKeyguardServer({ dataDir, registrationKey, webRoot, hibpKe
     } catch (e) {
       const status = e instanceof Http ? e.status : 500;
       if (status === 500) console.error('erreur interne', e.code ?? e.name); // jamais le contenu de la requête
-      send(status, 'application/json', JSON.stringify({ error: status }), e.headers);
+      send(status, 'application/json', JSON.stringify({ error: status }), { ...e.headers, ...(!req.complete && { Connection: 'close' }) });
     }
   });
 }

@@ -1,6 +1,7 @@
 /** Contrôleur d'application : cycle de vie du coffre, verrouillage, notifications. Aucune cryptographie ici. */
 import { useSyncExternalStore } from 'react';
 import type { UnlockMethod } from '../core/crypto/keyring';
+import { otpCode } from '../core/crypto/otp';
 import { uuid } from '../core/crypto/random';
 import { verifyTotp } from '../core/crypto/totp';
 import { seedDemo } from '../core/demo/seed';
@@ -26,6 +27,7 @@ import { MemoryStorage, type StoragePort } from '../core/vault/storage';
 import { Vault } from '../core/vault/vault';
 import { acquireTabLock, copySecret, deviceLabel, prefs } from '../platform/web/browser';
 import { isExtension, onAsk, requestOrigin, siteOf } from '../platform/web/extension';
+import { keepStorage } from '../platform/web/install';
 import { IndexedDbStorage } from '../platform/web/indexeddb';
 import { unlockWithPasskey } from '../platform/web/passkey';
 import { describeNotification, errorText, plural } from './messages';
@@ -98,9 +100,10 @@ class Session {
     onAsk(m => {
       if (this.phase !== 'open' || !this.open || this.demo) return undefined; // verrouillé : pas de réponse
       const match = this.open.vault.list('accounts').filter(a => !a.deletedAt && siteOf(a.url) === m.host);
-      if (m.type === 'kg:find') return { items: match.map(a => ({ id: a.id, name: a.name, username: a.username, pending: a.rotation.state !== 'idle', change: awaiting(a) })) };
+      if (m.type === 'kg:find') return { items: match.map(a => ({ id: a.id, name: a.name, username: a.username, pending: a.rotation.state !== 'idle', change: awaiting(a), otp: !!a.otp })) };
       const a = match.find(x => x.id === m.id);
       if (m.type === 'kg:change') return a && awaiting(a) ? { username: a.username, current: a.current.value, next: a.candidate!.value } : undefined;
+      if (m.type === 'kg:otp') return a?.otp ? otpCode(a.otp, Date.now()).then(x => x.code) : undefined;
       return a ? { username: a.username, password: a.current.value } : undefined;
     });
     try { await loadStrength(); } catch { /* l'écran suivant signalera l'erreur au premier usage */ }
@@ -124,6 +127,7 @@ class Session {
     const { vault, recoveryCode } = await Vault.create(this.real, password);
     if (name) await vault.updateSettings(s => { s.profile.name = name; });
     this.recoveryCode = recoveryCode;
+    void keepStorage(true);
     this.pending = { vault, method: 'master' };
     this.phase = 'recovery';
     this.bump();
@@ -254,7 +258,7 @@ class Session {
     } catch (e) {
       if (this.open !== o) return;
       // Une rotation est en cours : la passe suivante s'en chargera.
-      if (e instanceof KeyguardError && e.code === 'rotation_running') { this.queueSync(3000); return; }
+      if (e instanceof KeyguardError && (e.code === 'rotation_running' || e.code === 'keys_busy')) { this.queueSync(3000); return; }
       this.sync = { state: 'error', at: this.sync.at, error: errorText(e) };
     }
     this.bump();
@@ -313,7 +317,7 @@ class Session {
     if (this.sync.error) throw new KeyguardError('sync_unreachable');
   }
   pairingCode() { const { vault } = this.open!; return pairingCode(vault.settings.sync!, vault.header.vaultId); }
-  async pairDevice(code: string) { await pair(this.real, code); await this.toEntry(); }
+  async pairDevice(code: string) { await pair(this.real, code); void keepStorage(true); await this.toEntry(); }
 
   /** L'écran se ferme tout de suite ; la clé est oubliée dès que les rotations en vol ont livré leur issue. */
   async lock(detail: 'user' | 'auto') {
@@ -352,7 +356,7 @@ class Session {
     await this.toEntry();
   }
   exportBackup() { return exportBackup(this.storage, Date.now()); }
-  async importBackup(text: string) { await importBackup(this.real, text); await this.toEntry(); }
+  async importBackup(text: string) { await importBackup(this.real, text); void keepStorage(true); await this.toEntry(); }
 
   // --- Vue --------------------------------------------------------------------------------------
   health(): VaultHealth {

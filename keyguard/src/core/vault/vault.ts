@@ -85,7 +85,7 @@ export class Vault {
     const { header, key, recoveryCode } = await createKeyring(password, uuid(), clock());
     const vault = new Vault(storage, header, key, clock);
     // En-tête et premiers enregistrements partent dans la même transaction.
-    await vault.mutate(tx => { tx.put('settings', defaultSettings()); tx.event('vault_created'); }, header);
+    await vault.mutate(tx => { tx.put('settings', defaultSettings()); tx.event('vault_created'); }, () => header);
     return { vault, recoveryCode };
   }
 
@@ -121,10 +121,11 @@ export class Vault {
   subscribe(fn: () => void) { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; }
 
   /** Les mutations sont sérialisées ; la mémoire n'est mise à jour qu'après l'écriture durable. */
-  mutate<T>(fn: (tx: Tx) => T, header?: VaultHeader): Promise<T> {
+  mutate<T>(fn: (tx: Tx) => T, makeHeader?: (current: VaultHeader) => VaultHeader): Promise<T> {
     const run = this.queue.then(async () => {
       const key = this.key;
       if (!key) throw new KeyguardError('locked');
+      const header = makeHeader?.(this.header_);
       const tx = new Tx(this.state, this.clock());
       const result = fn(tx);
       const put = await Promise.all([...tx.puts].map(async ([k, { collection, value }]): Promise<StoredRecord> => {
@@ -212,7 +213,7 @@ export class Vault {
     catch { throw new KeyguardError('corrupted'); }
   }
   /** Mot de passe maître ou code changé sur un autre appareil. La passkey locale est conservée. */
-  adoptHeader(h: VaultHeader) { return this.mutate(() => undefined, { ...h, wraps: { ...h.wraps, passkey: this.header_.wraps.passkey } }); }
+  adoptHeader(h: VaultHeader, base: VaultHeader) { return this.mutate(() => undefined, c => ({ ...this.still(base, c, h), wraps: { ...h.wraps, passkey: c.wraps.passkey } })); }
 
   // --- Changement de clé (voir sync/rekey.ts) ------------------------------------------------------
   sealSecret(v: unknown, context: string) { return sealJson(this.need(), v, context); }
@@ -268,21 +269,41 @@ export class Vault {
   }
 
   // --- Clés -------------------------------------------------------------------------------------
-  async changeMaster(proof: UnlockMethod, newPassword: string) {
-    const h = await rewrapMaster(this.header_, proof, newPassword);
-    await this.mutate(tx => tx.event('master_changed'), h);
+  private keyWork: Promise<unknown> = Promise.resolve();
+  /**
+   * Un seul changement d'accès à la fois. Chacun repart de l'en-tête en vigueur : deux en parallèle s'écraseraient,
+   * et un en-tête calculé avant un changement de clé protégerait une clé qui n'ouvre plus rien.
+   */
+  withKeys<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.keyWork.then(fn);
+    this.keyWork = run.catch(() => undefined);
+    return run;
   }
-  async renewRecovery(proof: UnlockMethod): Promise<string> {
-    const { header, recoveryCode } = await rewrapRecovery(this.header_, proof);
-    await this.mutate(tx => tx.event('recovery_renewed'), header);
-    return recoveryCode;
+  private still(base: VaultHeader, current: VaultHeader, next: VaultHeader) {
+    if (base !== current) throw new KeyguardError('keys_busy');
+    return next;
   }
-  async enablePasskey(proof: UnlockMethod, passkey: { credentialId: string; prfSalt: string; prf: Bytes }) {
-    const h = await addPasskey(this.header_, proof, passkey);
-    await this.mutate(tx => tx.event('passkey_enabled'), h);
+  private changeAccess<T>(type: EventType, make: (h: VaultHeader) => Promise<{ header: VaultHeader; out: T }>): Promise<T> {
+    return this.withKeys(async () => {
+      this.need();
+      // Issue inconnue d'un changement de clé : l'en-tête en attente ignorerait cette modification.
+      if (await this.storage.readRekey()) throw new KeyguardError('keys_busy');
+      const base = this.header_, { header, out } = await make(base);
+      await this.mutate(tx => tx.event(type), c => this.still(base, c, header));
+      return out;
+    });
   }
-  async disablePasskey() {
-    await this.mutate(tx => tx.event('passkey_disabled'), { ...this.header_, wraps: { ...this.header_.wraps, passkey: null } });
+  changeMaster(proof: UnlockMethod, newPassword: string): Promise<void> {
+    return this.changeAccess('master_changed', async h => ({ header: await rewrapMaster(h, proof, newPassword), out: undefined }));
+  }
+  renewRecovery(proof: UnlockMethod): Promise<string> {
+    return this.changeAccess('recovery_renewed', async h => { const r = await rewrapRecovery(h, proof); return { header: r.header, out: r.recoveryCode }; });
+  }
+  enablePasskey(proof: UnlockMethod, passkey: { credentialId: string; prfSalt: string; prf: Bytes }): Promise<void> {
+    return this.changeAccess('passkey_enabled', async h => ({ header: await addPasskey(h, proof, passkey), out: undefined }));
+  }
+  disablePasskey(): Promise<void> {
+    return this.changeAccess('passkey_disabled', async h => ({ header: { ...h, wraps: { ...h.wraps, passkey: null } }, out: undefined }));
   }
   /** Vérifie une identité sans changer l'état (opérations sensibles). */
   async prove(proof: UnlockMethod): Promise<void> { await unlockKeyring(this.header_, proof); }

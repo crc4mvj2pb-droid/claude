@@ -264,6 +264,8 @@ i.good { background: var(--good) !important; } i.warn { background: var(--warn) 
 .fields dd a { display: inline-flex; align-items: center; gap: 6px; }
 .pre { white-space: pre-wrap; padding-block: 10px; }
 .secret { display: flex; align-items: center; min-height: 42px; }
+.otp code { letter-spacing: .06em; }
+.otp-left { flex: none; font-family: inherit; letter-spacing: 0; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); background: radial-gradient(closest-side, var(--surface) 84%, transparent 86%), conic-gradient(var(--accent) calc(var(--left) * 360deg), var(--line) 0); }
 .secret > :first-child { flex: 1; overflow-wrap: anywhere; font-size: 15px; }
 .c-digit { color: var(--link); } .c-symbol { color: var(--warn); }
 .old { padding: 4px 0 8px; border-bottom: 1px solid var(--line); }

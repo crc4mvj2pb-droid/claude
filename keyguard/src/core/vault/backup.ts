@@ -6,9 +6,14 @@ import type { StoragePort, StoredRecord } from './storage';
 interface Backup { type: 'keyguard-backup'; format: 1; exportedAt: number; header: VaultHeader; records: StoredRecord[] }
 
 export async function exportBackup(storage: StoragePort, now: number): Promise<string> {
-  const header = await storage.readHeader();
-  if (!header) throw new KeyguardError('no_vault');
-  return JSON.stringify({ type: 'keyguard-backup', format: 1, exportedAt: now, header, records: await storage.readAll() } satisfies Backup);
+  for (;;) {
+    const header = await storage.readHeader();
+    if (!header) throw new KeyguardError('no_vault');
+    const records = await storage.readAll();
+    // La clé du coffre a changé entre les deux lectures : ce couple serait illisible, on recommence.
+    if (JSON.stringify(await storage.readHeader()) !== JSON.stringify(header)) continue;
+    return JSON.stringify({ type: 'keyguard-backup', format: 1, exportedAt: now, header, records } satisfies Backup);
+  }
 }
 
 const COLLECTIONS = new Set(['accounts', 'operations', 'events', 'notifications', 'settings', 'devices', 'monitor']);

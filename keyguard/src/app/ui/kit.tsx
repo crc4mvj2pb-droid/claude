@@ -1,5 +1,5 @@
 import { AlertTriangle, CalendarClock, Check, CircleAlert, CircleCheck, CircleX, Copy, Eye, EyeOff, Hand, LoaderCircle, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import { levelOf, strengthOf, type StrengthLevel } from '../../core/security/strength';
 import type { OperationStatus } from '../../core/types';
 import { LEVELS, STATUSES } from '../messages';
@@ -62,7 +62,12 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close(); }, []);
+  // Au clavier ou au lecteur d'écran, fermer doit ramener à l'endroit d'où l'on vient. React retire la fenêtre avant que le navigateur ne le fasse.
+  useLayoutEffect(() => {
+    const d = ref.current!, from = document.activeElement;
+    if (!d.open) d.showModal();
+    return () => { d.close(); if (from instanceof HTMLElement && from.isConnected) from.focus(); };
+  }, []);
   return (
     <dialog ref={ref} className={wide ? 'modal wide' : 'modal'} aria-label={title}
       onCancel={e => { e.preventDefault(); onClose(); }} onPointerDown={e => { if (e.target === ref.current) onClose(); }}>

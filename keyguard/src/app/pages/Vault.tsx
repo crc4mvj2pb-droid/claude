@@ -1,5 +1,5 @@
 import { ArrowLeft, Copy, ExternalLink, FileUp, PlugZap, History, KeyRound, Pencil, Plus, RefreshCw, Search, Star, Trash2, Undo2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { REAL_CONNECTORS, realConnector } from '../../core/rotation/connectors';
 import { isExtension, requestOrigin } from '../../platform/web/extension';
 import { ImportDialog } from '../ui/import';
@@ -8,10 +8,13 @@ import type { Issue } from '../../core/security/analysis';
 import type { Account, Category } from '../../core/types';
 import { normalizeUrl, TRASH_DAYS, type AccountInput } from '../../core/vault/accounts';
 import { isUnresolved } from '../../core/vault/guard';
-import { ago, CATEGORIES, date, dateTime, ISSUES, relative } from '../messages';
+import { KeyguardError } from '../../core/errors';
+import { ago, CATEGORIES, date, dateTime, errorText, ISSUES, relative } from '../messages';
 import { nav, useNav } from '../nav';
 import { session, useOpen, useSession } from '../session';
 import { Avatar, Button, Confirm, Empty, Field, IconButton, LevelBadge, Modal, Note, PasswordInput, SecretValue, StrengthMeter, useNow } from '../ui/kit';
+import { otpText, parseOtp } from '../../core/crypto/otp';
+import { OtpValue } from '../ui/otp';
 import { ExposurePanel } from '../ui/exposure';
 import { BehaviorPicker, ResolvePanel, verifiedText } from '../ui/rotation';
 import { ScheduleControl } from '../ui/schedule';
@@ -69,7 +72,7 @@ function Detail({ a, issues, onEdit }: { a: Account; issues: Issue[]; onEdit: ()
   const { vault, accounts, registry, engine } = useOpen();
   const s = useSession();
   const now = useNow(30_000);
-  const [ask, setAsk] = useState<'trash' | 'purge' | 'history' | null>(null);
+  const [ask, setAsk] = useState<'trash' | 'purge' | 'history' | 'otp' | null>(null);
   const h = s.health().accounts.find(x => x.account.id === a.id);
   const [testing, setTesting] = useState(false);
   const test = async () => {
@@ -105,6 +108,7 @@ function Detail({ a, issues, onEdit }: { a: Account; issues: Issue[]; onEdit: ()
         </dl>}
       <dl className="fields">
         <div><dt>Identifiant</dt><dd><div className="secret"><span>{a.username || 'Non renseigné'}</span>{a.username && <IconButton label="Copier l’identifiant" onClick={() => void session.copy(a.username, 'Identifiant')}><Copy size={17} /></IconButton>}</div></dd></div>
+        {a.otp && <div><dt>Code 2FA</dt><dd><OtpValue otp={a.otp} /></dd></div>}
         {a.url && <div><dt>Site web</dt><dd>{c.simulated ? <span>{new URL(a.url).hostname}</span> : <a href={a.url} target="_blank" rel="noopener noreferrer">{new URL(a.url).hostname}<ExternalLink size={14} /></a>}</dd></div>}
         {a.notes && <div><dt>Notes</dt><dd className="pre">{a.notes}</dd></div>}
         {h && <div><dt>Robustesse</dt><dd><LevelBadge level={h.level} /></dd></div>}
@@ -128,6 +132,11 @@ function Detail({ a, issues, onEdit }: { a: Account; issues: Issue[]; onEdit: ()
         {a.history.map(x => <div className="old" key={x.id}><SecretValue value={x.value} label="Ancien mot de passe" /><small>Créé le {date(x.createdAt)}</small></div>)}
         {!open && <Button kind="ghost" onClick={() => setAsk('history')}>Effacer cet historique</Button>}</section>}
 
+      {!!a.otpOld?.length && <section><h3>Anciennes clés 2FA</h3>
+        {a.otpOld.map(o => <div className="old" key={o.secret}><SecretValue value={otpText(o)} label="Ancienne clé 2FA" /></div>)}
+        <Button kind="ghost" onClick={() => setAsk('otp')}>Effacer ces clés</Button></section>}
+
+      {ask === 'otp' && <Confirm title="Effacer les anciennes clés 2FA ?" action="Effacer" danger onClose={() => setAsk(null)} onConfirm={() => accounts.clearOldOtp(a.id)}><p>Vérifiez d’abord que le site accepte les codes de la clé actuelle.</p></Confirm>}
       {ask === 'trash' && <Confirm title={`Supprimer ${a.name} ?`} action="Mettre à la corbeille" danger onClose={() => setAsk(null)} onConfirm={() => accounts.trash(a.id)}>
         <p>Le compte reste {TRASH_DAYS} jours dans la corbeille, avec tous ses mots de passe. Cela ne ferme pas votre compte sur le site.</p></Confirm>}
       {ask === 'purge' && <Confirm title="Supprimer définitivement ?" action="Supprimer définitivement" danger onClose={() => setAsk(null)} onConfirm={async () => { await accounts.purge(a.id); nav.account(null); }}>
@@ -142,6 +151,8 @@ function Editor({ account, initial, onClose }: { account: Account | null; initia
   const [f, setF] = useState<AccountInput>(() => account
     ? { name: account.name, url: account.url, username: account.username, password: account.current.value, category: account.category, notes: account.notes, connectorId: account.connectorId }
     : { name: '', url: '', username: '', password: initial ?? '', category: 'other', notes: '', connectorId: 'manual' });
+  const [otp, setOtp] = useState(account?.otp ? otpText(account.otp) : '');
+  const parsed = useMemo(() => { if (!otp.trim()) return null; try { return parseOtp(otp); } catch { return undefined; } }, [otp]);
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<AccountInput>) => setF(x => ({ ...x, ...p }));
   const url = normalizeUrl(f.url);
@@ -151,7 +162,7 @@ function Editor({ account, initial, onClose }: { account: Account | null; initia
   const changed = !!account && f.password !== account.current.value;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (url === null || unsafe) return;
+    if (url === null || unsafe || parsed === undefined) return;
     setBusy(true);
     if (real && isExtension && !(await requestOrigin(url))) {
       setBusy(false);
@@ -159,8 +170,8 @@ function Editor({ account, initial, onClose }: { account: Account | null; initia
       return;
     }
     const ok = await session.attempt(async () => {
-      if (account) await accounts.update(account.id, { ...f, url });
-      else nav.account((await accounts.add({ ...f, url })).id);
+      if (account) await accounts.update(account.id, { ...f, url, otp: parsed });
+      else nav.account((await accounts.add({ ...f, url, otp: parsed })).id);
       return true;
     });
     setBusy(false);
@@ -179,9 +190,10 @@ function Editor({ account, initial, onClose }: { account: Account | null; initia
             <Button kind="ghost" disabled={blocked} onClick={() => set({ password: generatePassword(vault.settings.rotation.generator) })}><RefreshCw size={15} />Générer</Button></div>
           <Field label="Catégorie">{id => <select id={id} value={f.category} onChange={e => set({ category: e.target.value as Category })}>{Object.entries(CATEGORIES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}</Field>
           {!session.demo && (isExtension || real) && <Field label="Rotation" error={unsafe ? 'Il faut une adresse https://.' : null} hint={real ? (isExtension ? `KEYGUARD change le mot de passe par l’API officielle, puis se connecte pour vérifier. ${real.hint}` : 'Automatique dans l’extension KEYGUARD seulement. Ici, la procédure reste guidée.') : 'Convient à tous les sites.'}>{id => <select id={id} disabled={blocked} value={f.connectorId} onChange={e => set({ connectorId: e.target.value })}><option value="manual">Guidée</option>{REAL_CONNECTORS.map(x => <option key={x.id} value={x.id}>Automatique : {x.label}</option>)}</select>}</Field>}
+          <Field label="Clé 2FA (facultatif)" error={parsed === undefined ? errorText(new KeyguardError('invalid_otp')) : null} hint="Pour afficher ici les codes à usage unique. C’est pratique, mais le mot de passe et le second facteur se trouvent alors au même endroit : pour vos comptes les plus sensibles, gardez une application séparée.">{id => <input id={id} className="mono" value={otp} onChange={e => setOtp(e.target.value)} autoComplete="off" spellCheck={false} />}</Field>
           <Field label="Notes (chiffrées aussi)">{id => <textarea id={id} rows={3} value={f.notes} onChange={e => set({ notes: e.target.value })} />}</Field>
         </div>
-        <footer><Button onClick={onClose}>Annuler</Button><Button kind="primary" type="submit" busy={busy} disabled={!f.name.trim() || !f.password || url === null || unsafe || (!!real && !url)}>{account ? 'Enregistrer' : 'Ajouter au coffre'}</Button></footer>
+        <footer><Button onClick={onClose}>Annuler</Button><Button kind="primary" type="submit" busy={busy} disabled={!f.name.trim() || !f.password || url === null || unsafe || parsed === undefined || (!!real && !url)}>{account ? 'Enregistrer' : 'Ajouter au coffre'}</Button></footer>
       </form>
     </Modal>
   );

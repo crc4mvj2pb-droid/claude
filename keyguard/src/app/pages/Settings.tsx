@@ -7,6 +7,8 @@ import { KeyguardError } from '../../core/errors';
 import { levelOf, strengthOf } from '../../core/security/strength';
 import type { Settings } from '../../core/types';
 import { canDownload, download } from '../../platform/web/browser';
+import { isExtension } from '../../platform/web/extension';
+import { keepStorage } from '../../platform/web/install';
 import { passkeyAvailable, registerPasskey } from '../../platform/web/passkey';
 import { date, errorText } from '../messages';
 import { session, useOpen, useSession } from '../session';
@@ -31,7 +33,8 @@ export function SettingsPage() {
   const [bio, setBio] = useState<boolean | null>(null);
   const [profile, setProfile] = useState(st.profile);
   const [backup, setBackup] = useState('');
-  useEffect(() => { void passkeyAvailable().then(setBio); }, []);
+  const [kept, setKept] = useState<boolean | null>(null);
+  useEffect(() => { void passkeyAvailable().then(setBio); void keepStorage(false).then(setKept); }, []);
   const save = (p: (x: Settings) => void) => void session.attempt(() => vault.updateSettings(p));
   const devices = vault.list('devices').sort((a, b) => b.lastSeen - a.lastSeen);
   const demo = s.demo;
@@ -96,10 +99,11 @@ export function SettingsPage() {
         {devices.map(d => <Row key={d.id} title={d.label + (d.id === s.deviceId ? ' (cet appareil)' : '')} hint={`Première ouverture le ${date(d.firstSeen)}, dernière le ${date(d.lastSeen)}`}>
           {d.id === s.deviceId ? <MonitorSmartphone size={18} /> : <Button onClick={() => void session.attempt(() => vault.mutate(tx => tx.delete('devices', d.id)))}>Retirer de la liste</Button>}</Row>)}
         <SyncRows demo={demo} />
+        {!demo && kept !== null && !isExtension && <Row title="Protection du stockage" hint={kept ? 'Le navigateur s’est engagé à ne pas effacer ce coffre pour gagner de la place.' : 'Le navigateur peut effacer ce coffre s’il manque de place. Installer l’application ou l’ajouter aux favoris aide à l’obtenir. Gardez une sauvegarde.'}>{kept ? <span className="level strong">Active</span> : <Button onClick={() => void keepStorage(true).then(setKept)}>Demander</Button>}</Row>}
         <Row title="Sauvegarde chiffrée" hint={onlyReal ?? 'Un fichier illisible sans votre mot de passe maître. Il sert aussi à passer sur un autre appareil. Attention : une sauvegarde ancienne contient d’anciens mots de passe.'}><Button disabled={demo} onClick={() => void makeBackup()}><Download size={16} />Exporter</Button></Row>
         {!demo && <Row title="Effacer ce coffre" hint={st.sync ? 'Supprime les données de cet appareil. Le serveur et les autres appareils gardent les leurs.' : 'Supprime toutes les données de cet appareil.'}><Button kind="danger" onClick={() => setDialog('erase')}>Effacer</Button></Row>}
       </Group>
-      <p className="fine">KEYGUARD 0.4, prototype non audité.</p>
+      <p className="fine">KEYGUARD 0.5, prototype non audité.</p>
 
       {dialog === 'master' && <MasterDialog onClose={() => setDialog(null)} />}
       {dialog === 'recovery' && <RecoveryDialog onClose={() => setDialog(null)} />}

@@ -36,6 +36,9 @@ Au premier lancement : **Explorer la démo** (13 comptes fictifs, en mémoire) o
 | Surveillance des fuites : adresses e-mail | Réelle, testée avec les adresses de test de HIBP, avec une clé d'API Have I Been Pwned (payante chez eux) |
 | Import CSV (Chrome, Edge, Firefox, Safari, Bitwarden, 1Password, LastPass) | Réel, testé sur des fichiers construits d'après ces formats |
 | Historique antérieur au lancement de la démo | Données d'exemple, étiquetées |
+| Codes 2FA des comptes (TOTP) | Réel, vérifié avec les valeurs de la RFC 6238 ; Steam et codes à compteur refusés |
+| Application installable, utilisable hors ligne | Réelle, testée dans Chromium serveur arrêté ; pas encore essayée sur un vrai téléphone |
+| Accessibilité | Règles automatiques WCAG 2.2 AA sur tous les écrans, sombre et clair ; pas encore d'essai par des personnes concernées |
 | Applications natives (Windows, macOS, iOS, Android) | Absentes, architecture prévue |
 
 ## Essayer les trois scénarios
@@ -54,7 +57,7 @@ Courrielo arrive à échéance deux minutes après l'ouverture : le planificateu
 
 Rotation réelle : ajoutez un compte avec l'adresse de votre instance, choisissez **Rotation → Automatique**, puis **Tester la connexion**. Pour Matrix, indiquez l'adresse du serveur, pas celle d'Element. Les comptes Nextcloud avec 2FA restent en procédure guidée. Essayez d'abord avec un compte sans importance.
 
-Autres sites : **Renouveler maintenant** prépare le mot de passe. Sur la page de changement du site, cliquez sur l'icône KEYGUARD puis **Remplir le changement**, relisez et validez vous-même. **Tester le nouveau** remplit ensuite la page de connexion. Si KEYGUARD n'est pas sûr du rôle d'un champ, ou si le site limite la longueur, il ne remplit rien et le dit.
+Autres sites : **Renouveler maintenant** prépare le mot de passe. Sur la page de changement du site, cliquez sur l'icône KEYGUARD puis **Remplir le changement**, relisez et validez vous-même. **Tester le nouveau** remplit ensuite la page de connexion. **Remplir le code 2FA** sert à l'étape suivante. Si KEYGUARD n'est pas sûr du rôle d'un champ, ou si le site limite la longueur, il ne remplit rien et le dit.
 
 ## Synchronisation
 
@@ -66,6 +69,10 @@ KEYGUARD_REGISTRATION_KEY='une longue clé au hasard' KEYGUARD_DATA=/var/lib/key
 Placez un proxy HTTPS devant (Caddy, nginx) et ouvrez KEYGUARD à cette adresse. *Paramètres → Appareils et synchronisation → Activer*, puis collez le code d'appairage sur les autres appareils. Sauvegardez le dossier de données.
 
 Appareil perdu : *Paramètres → Appareil perdu ou volé → Exclure* depuis un appareil gardé, puis *Relier de nouveau* sur les autres. Le serveur doit être en version 0.4 : mettez-le à jour avant les appareils.
+
+## Installer sur téléphone ou ordinateur
+
+Ouvrez l'adresse de votre serveur en HTTPS, puis *Installer l'application* (Chrome, Edge) ou *Partager → Sur l'écran d'accueil* (Safari). KEYGUARD s'ouvre ensuite sans réseau ; les changements partent au retour de la connexion. Le remplissage des sites et la rotation automatique demandent toujours l'extension, sur ordinateur.
 
 ## Surveillance des fuites
 

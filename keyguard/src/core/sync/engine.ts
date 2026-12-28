@@ -48,9 +48,9 @@ export class SyncEngine {
     if (r.seq < seen) throw new KeyguardError('sync_rollback');
 
     if (r.header.seq !== st.headerSeq) {
-      const mine = headerTag(this.vault.header);
+      const base = this.vault.header, mine = headerTag(base);
       const h = await this.vault.openHeader(r.header.value.sealed);
-      if (headerTag(h) !== mine && (st.headerTag === mine || !st.headerTag)) await this.vault.adoptHeader(h);
+      if (headerTag(h) !== mine && (st.headerTag === mine || !st.headerTag)) await this.vault.adoptHeader(h, base);
       st.headerSeq = r.header.seq;
       st.headerTag = headerTag(h);
     }

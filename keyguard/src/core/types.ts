@@ -1,4 +1,5 @@
 /** Modèle de domaine. Aucun type ici ne dépend de la plateforme. */
+import type { Otp } from './crypto/otp';
 
 export type Category = 'social' | 'bank' | 'shopping' | 'work' | 'entertainment' | 'email' | 'travel' | 'other';
 
@@ -86,6 +87,10 @@ export interface Account {
   username: string;
   category: Category;
   notes: string;
+  /** Clé 2FA du compte, si l'utilisateur la confie au coffre. */
+  otp?: Otp | null;
+  /** Clés remplacées ou retirées : perdre une clé 2FA, c'est perdre l'accès. */
+  otpOld?: Otp[];
   favorite: boolean;
   createdAt: number;
   updatedAt: number;

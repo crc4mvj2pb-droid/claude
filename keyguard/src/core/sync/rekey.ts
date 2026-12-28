@@ -25,12 +25,14 @@ const accepts = async (t: SyncTransport): Promise<boolean> => {
 };
 
 /** Renvoie le nouveau code de récupération. Le mot de passe maître ne change pas. */
-export async function rekey(vault: Vault, storage: StoragePort, password: string, make: MakeTransport = httpTransport): Promise<string> {
+export const rekey = (vault: Vault, storage: StoragePort, password: string, make: MakeTransport = httpTransport) => vault.withKeys(() => change(vault, storage, password, make));
+async function change(vault: Vault, storage: StoragePort, password: string, make: MakeTransport): Promise<string> {
   await vault.prove({ type: 'master', password });
   // Une demande précédente dont l'issue est inconnue passe d'abord : l'écraser perdrait la clé qu'elle a peut-être installée.
-  const earlier = await settle(vault, storage, make);
+  const earlier = await conclude(vault, storage, make);
   if (earlier) return earlier;
   const cfg = vault.settings.sync, id = vault.header.vaultId;
+  let base = vault.header;
   const { header, raw, recoveryCode } = await newVaultKey(password, id, vault.header.createdAt);
   if (!cfg) {
     await vault.adoptKey(header, await importVaultKey(raw), null);
@@ -44,6 +46,8 @@ export async function rekey(vault: Vault, storage: StoragePort, password: string
     let seq: number;
     try {
       await new SyncEngine(vault, storage, old).run();
+      // Mot de passe maître changé entre-temps sur un autre appareil : ne pas remettre l'ancien en vigueur.
+      if (vault.header !== base) { await vault.prove({ type: 'master', password }); base = vault.header; }
       seq = (await old.pull(Number.MAX_SAFE_INTEGER)).seq;
     } catch (e) { await storage.write({ rekey: null }); throw e; } // rien n'a encore été demandé
     try {
@@ -51,7 +55,7 @@ export async function rekey(vault: Vault, storage: StoragePort, password: string
       const done = await old.rekey({ baseSeq: seq, token, header: { value: portable(header), sealed: await sealJson(key, portable(header), `keyguard/v1/header/${id}`) }, records });
       if (done) break;
     } catch {
-      if (await settle(vault, storage, make)) return recoveryCode;
+      if (await conclude(vault, storage, make)) return recoveryCode;
       throw new KeyguardError('sync_unreachable');
     }
     if (i >= 4) { await storage.write({ rekey: null }); throw new KeyguardError('sync_unreachable'); } // un autre appareil écrit sans arrêt
@@ -64,7 +68,8 @@ export async function rekey(vault: Vault, storage: StoragePort, password: string
  * Termine un changement de clé dont l'issue est restée inconnue (réponse perdue, fermeture).
  * Renvoie le code de récupération s'il a eu lieu, null s'il n'a pas eu lieu ou s'il n'y en avait pas. Lève si le serveur est injoignable.
  */
-export async function settle(vault: Vault, storage: StoragePort, make: MakeTransport = httpTransport): Promise<string | null> {
+export const settle = (vault: Vault, storage: StoragePort, make: MakeTransport = httpTransport) => vault.withKeys(() => conclude(vault, storage, make));
+async function conclude(vault: Vault, storage: StoragePort, make: MakeTransport): Promise<string | null> {
   const p = await storage.readRekey();
   if (!p) return null;
   const cfg = vault.settings.sync, id = vault.header.vaultId;
@@ -81,7 +86,8 @@ export async function settle(vault: Vault, storage: StoragePort, make: MakeTrans
 }
 
 /** Appareil conservé, après un changement de clé fait ailleurs. Ses modifications non envoyées sont gardées et fusionnées. */
-export async function rejoin(vault: Vault, code: string, method: UnlockMethod, make: MakeTransport = httpTransport): Promise<void> {
+export const rejoin = (vault: Vault, code: string, method: UnlockMethod, make: MakeTransport = httpTransport) => vault.withKeys(() => reconnect(vault, code, method, make));
+async function reconnect(vault: Vault, code: string, method: UnlockMethod, make: MakeTransport): Promise<void> {
   const { cfg, id } = parsePairing(code);
   if (id !== vault.header.vaultId) throw new KeyguardError('invalid_pairing');
   const r = await make(cfg, id).pull(Number.MAX_SAFE_INTEGER);

@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { toBase32 } from '../src/core/crypto/bytes';
+import { otpCode, otpText, parseOtp } from '../src/core/crypto/otp';
+import { reconcile } from '../src/core/sync/merge';
+import { buildAccount } from '../src/core/vault/accounts';
 import { parseCsv, readExport } from '../src/core/import/csv';
 import { nextcloudBase, nextcloudConnector } from '../src/core/rotation/connectors/nextcloud';
 
@@ -18,6 +22,30 @@ describe('import CSV', () => {
     expect([r.accounts.length, r.duplicates, r.withoutPassword]).toEqual([2, 1, 1]);
     expect(r.accounts[1]!.notes).toContain('android://');
     expect(() => readExport('colonne\nx', [])).toThrow();
+  });
+});
+
+describe('codes 2FA des comptes', () => {
+  // Vecteurs publiés dans la RFC 6238, annexe B.
+  it.each([['SHA1', '12345678901234567890', '94287082'], ['SHA256', '12345678901234567890123456789012', '46119246'], ['SHA512', '1234567890123456789012345678901234567890123456789012345678901234', '90693936']])('%s', async (alg, seed, code) => {
+    const o = parseOtp(`otpauth://totp/X:moi?secret=${toBase32(new TextEncoder().encode(seed))}&digits=8&algorithm=${alg}`);
+    expect(await otpCode(o, 59_000)).toEqual({ code, expiresIn: 1 });
+    expect(parseOtp(otpText(o))).toEqual(o);
+  });
+  it('lit une clé recopiée, refuse ce qu’il ne sait pas calculer', () => {
+    expect(parseOtp(' jbsw y3dp-ehpk 3pxp ')).toEqual({ secret: 'JBSWY3DPEHPK3PXP', digits: 6, period: 30, hash: 'SHA-1' });
+    for (const x of ['', '123456', 'https://a.fr', 'otpauth://hotp/x?secret=JBSWY3DPEHPK3PXP', 'otpauth://totp/x', 'otpauth://totp/x?secret=JBSWY3DPEHPK3PXP&algorithm=MD5', 'steam://JBSWY3DPEHPK3PXP']) expect(() => parseOtp(x)).toThrow();
+  });
+  it('import : la clé est reprise ; illisible, elle va dans les notes', () => {
+    const r = readExport('name,url,username,password,totp\na,https://a.fr,u,p,JBSWY3DPEHPK3PXP\nb,https://b.fr,u,p,steam://ABC', []).accounts;
+    expect(r[0]!.otp!.secret).toBe('JBSWY3DPEHPK3PXP'); expect(r[1]!.otp).toBeUndefined(); expect(r[1]!.notes).toContain('steam://ABC');
+  });
+  it('deux appareils : aucune clé 2FA ne se perd', () => {
+    const o = (secret: string) => parseOtp(secret.repeat(16)), base = buildAccount({ name: 'a', url: '', username: 'u', password: 'p', category: 'other', notes: '' }, 0, 90);
+    expect(reconcile({ ...base, name: 'renommé' }, { ...base, otp: o('A') }).otp).toEqual(o('A'));
+    expect(reconcile({ ...base, otp: o('A') }, { ...base, otp: o('B') })).toMatchObject({ otp: o('A'), otpOld: [o('B')] });
+    expect(reconcile({ ...base, otp: o('A') }, { ...base, otp: o('B'), otpOld: [o('A')] })).toMatchObject({ otp: o('B'), otpOld: [o('A')] });
+    expect(reconcile({ ...base, otp: null, otpOld: [o('A')] }, { ...base, otp: o('A') })).toMatchObject({ otp: null, otpOld: [o('A')] });
   });
 });
 

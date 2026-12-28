@@ -1,13 +1,17 @@
+import { sameOtp, type Otp } from '../crypto/otp';
 import { uuid } from '../crypto/random';
 import { KeyguardError } from '../errors';
 import { DAY, isScheduled } from '../security/analysis';
 import type { Account, Category, Secret } from '../types';
+import { isUnresolved } from './guard';
 import { assertResolved, type Vault } from './vault';
 
 export interface AccountInput {
   name: string; url: string; username: string; password: string; category: Category; notes: string;
   /** Absent : inchangé (ou guidé pour un nouveau compte). */
   connectorId?: string;
+  /** Absent : inchangée. null : retirée. */
+  otp?: Otp | null;
 }
 
 export const newSecret = (value: string, now: number): Secret =>
@@ -29,7 +33,7 @@ export function normalizeUrl(raw: string): string | null {
 export function buildAccount(input: AccountInput, now: number, everyDays: number, connectorId = 'manual'): Account {
   return {
     id: uuid(), name: input.name.trim(), url: input.url, username: input.username.trim(), category: input.category,
-    notes: input.notes, favorite: false, createdAt: now, updatedAt: now, passwordChangedAt: now, connectorId,
+    notes: input.notes, ...(input.otp && { otp: input.otp }), favorite: false, createdAt: now, updatedAt: now, passwordChangedAt: now, connectorId,
     current: newSecret(input.password, now), candidate: null, quarantine: [], history: [],
     rotation: { enabled: false, everyDays, nextAt: null, state: 'idle', reason: null, operationId: null, attemptStarted: false, deviceId: null, dueNotifiedAt: null },
     breach: null, deletedAt: null,
@@ -73,6 +77,11 @@ export class AccountService {
         tx.event('password_changed', { accountId: id, accountName: input.name, detail: 'edit' });
       } else tx.event('account_updated', { accountId: id, accountName: input.name });
       if (input.connectorId && input.connectorId !== a.connectorId) { assertResolved(a); a.connectorId = input.connectorId; }
+      if (input.otp !== undefined && !sameOtp(input.otp, a.otp)) {
+        if (a.otp) a.otpOld = [a.otp, ...(a.otpOld ?? []).filter(o => !sameOtp(o, a.otp))];
+        a.otpOld = (a.otpOld ?? []).filter(o => !sameOtp(o, input.otp));
+      }
+      if (input.otp !== undefined) a.otp = input.otp;
       a.name = input.name.trim(); a.url = input.url; a.username = input.username.trim();
       a.category = input.category; a.notes = input.notes; a.updatedAt = tx.now;
       tx.put('accounts', a);
@@ -114,7 +123,7 @@ export class AccountService {
   async purgeExpired() {
     const limit = this.vault.clock() - TRASH_DAYS * DAY;
     for (const a of this.vault.list('accounts')) {
-      if (a.deletedAt && a.deletedAt < limit && a.rotation.state === 'idle') await this.purge(a.id);
+      if (a.deletedAt && a.deletedAt < limit && !isUnresolved(a)) await this.purge(a.id);
     }
   }
 
@@ -126,6 +135,10 @@ export class AccountService {
       tx.put('accounts', a);
       tx.event('history_cleared', { accountId: id, accountName: a.name });
     });
+  }
+
+  clearOldOtp(id: string) {
+    return this.vault.mutate(tx => { const a = tx.get('accounts', id); a.otpOld = []; tx.put('accounts', a); tx.event('account_updated', { accountId: id, accountName: a.name }); });
   }
 
   setSchedule(id: string, enabled: boolean, everyDays: number) {

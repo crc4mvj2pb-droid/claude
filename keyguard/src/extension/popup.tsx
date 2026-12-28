@@ -6,7 +6,7 @@ import { Avatar, Button, Logo } from '../app/ui/kit';
 import '../app/styles.css';
 import { prefs } from '../platform/web/browser';
 import { chromeApi, siteOf, type Ask, type Found } from '../platform/web/extension';
-import { fillChange, fillLogin } from './fill';
+import { fillChange, fillLogin, fillOtp } from './fill';
 
 const ask = <T,>(m: Ask) => chromeApi().runtime.sendMessage(m).catch(() => undefined) as Promise<T | undefined>;
 
@@ -37,6 +37,13 @@ function Popup() {
     else setNote(r?.result === 'username' ? 'Identifiant rempli. Rouvrez cette fenêtre à l’étape du mot de passe.' : r?.result === 'moved' ? 'La page a changé d’adresse. Rien n’a été rempli.' : 'Aucun formulaire de connexion trouvé sur cette page.');
   };
 
+  const code = async (id: string) => {
+    if (!tab) return;
+    const c = await ask<string>({ type: 'kg:otp', host: tab.host, id });
+    if (!c) { setFound('locked'); return; }
+    const [r] = await chromeApi().scripting.executeScript({ target: { tabId: tab.id }, func: fillOtp, args: [tab.host, c] }).catch(() => []);
+    setNote(r?.result === 'filled' ? 'Code 2FA rempli. Validez la page vous-même.' : r?.result === 'moved' ? 'La page a changé d’adresse. Rien n’a été rempli.' : `Aucun champ de code reconnu. Code actuel : ${c}`);
+  };
   const change = async (id: string, how: 'form' | 'login') => {
     if (!tab) return;
     const s = await ask<{ username: string; current: string; next: string }>({ type: 'kg:change', host: tab.host, id });
@@ -64,7 +71,8 @@ function Popup() {
       {found && found !== 'locked' && (!tab ? <p className="muted">Le remplissage fonctionne sur les pages web en https.</p>
         : found.items.length === 0 ? <p className="muted"><KeyRound size={14} /> Aucun compte enregistré pour {tab.host}.</p>
           : <ul className="rows">{found.items.map(i => <li key={i.id}><button type="button" onClick={() => void fill(i.id)}><Avatar name={i.name} /><span><b>{i.name}</b><small>{i.username}{i.pending ? ' (vérification en attente)' : ''}</small></span></button>
-            {i.change && <div className="change"><Button kind="primary" onClick={() => void change(i.id, 'form')}>Remplir le changement</Button><Button onClick={() => void change(i.id, 'login')}>Tester le nouveau</Button></div>}</li>)}</ul>)}
+            {i.change && <div className="change"><Button kind="primary" onClick={() => void change(i.id, 'form')}>Remplir le changement</Button><Button onClick={() => void change(i.id, 'login')}>Tester le nouveau</Button></div>}
+            {i.otp && <div className="change"><Button onClick={() => void code(i.id)}>Remplir le code 2FA</Button></div>}</li>)}</ul>)}
       {note && <p role="status">{note}</p>}
     </div>
   );

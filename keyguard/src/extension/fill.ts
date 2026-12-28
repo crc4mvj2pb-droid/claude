@@ -74,3 +74,17 @@ export function fillChange(host: string, current: string, next: string): ChangeF
   for (const e of fresh) put(e, next);
   return cur ? 'filled' : 'filled_new';
 }
+
+/** Étape du code à usage unique. Un seul champ clairement prévu pour cela, sinon rien. N'envoie pas la page. */
+export function fillOtp(host: string, code: string): 'filled' | 'none' | 'moved' {
+  if (location.host.replace(/^www\./, '') !== host) return 'moved';
+  const all = [...document.querySelectorAll('input')].filter(e => ['text', 'tel', 'number', 'password', ''].includes(e.type) && !e.disabled && !e.readOnly && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden');
+  const marked = all.filter(e => e.autocomplete === 'one-time-code');
+  const named = all.filter(e => /otp|totp|2fa|mfa|two.?factor|one.?time|verification.?code|code.?(de.?)?verif/i.test(`${e.name} ${e.id} ${e.placeholder} ${e.getAttribute('aria-label') ?? ''}`));
+  const field = marked.length === 1 ? marked[0] : !marked.length && named.length === 1 ? named[0] : undefined;
+  if (!field || (field.maxLength > 0 && field.maxLength < code.length)) return 'none';
+  field.focus();
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, code);
+  for (const t of ['input', 'change']) field.dispatchEvent(new Event(t, { bubbles: true }));
+  return 'filled';
+}
