@@ -12,7 +12,9 @@ export const dueAccounts = (accounts: Account[], now: number) =>
 export class Scheduler {
   private timer: ReturnType<typeof setInterval> | null = null;
   private busy = false;
-  constructor(private readonly vault: Vault, private readonly engine: RotationEngine) {}
+  constructor(private readonly vault: Vault, private readonly engine: RotationEngine,
+    /** Avant une échéance : se mettre à jour, pour ne pas refaire ce qu'un autre appareil vient de faire. false = reporter. */
+    private readonly prepare: () => Promise<boolean> = async () => true) {}
 
   start(everyMs = 10_000) { this.timer = setInterval(() => void this.tick(), everyMs); void this.tick(); }
   stop() { if (this.timer) clearInterval(this.timer); this.timer = null; }
@@ -22,6 +24,7 @@ export class Scheduler {
     if (this.busy || this.vault.locked) return;
     this.busy = true;
     try {
+      if (!dueAccounts(this.vault.list('accounts'), this.vault.clock()).length || !(await this.prepare())) return;
       for (const { id } of dueAccounts(this.vault.list('accounts'), this.vault.clock())) {
         try {
           if (this.vault.settings.rotation.autoRun) await this.engine.rotate(id, 'scheduled');

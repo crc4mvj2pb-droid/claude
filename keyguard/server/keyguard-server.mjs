@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+/**
+ * Serveur de synchronisation KEYGUARD, à héberger soi-même. Aucune dépendance.
+ * Il sert l'application (dist/) et conserve des enregistrements déjà chiffrés : il ne reçoit jamais
+ * de mot de passe maître, de clé, ni de donnée lisible.
+ *
+ *   KEYGUARD_REGISTRATION_KEY  clé demandée pour créer un coffre (générée et affichée si absente)
+ *   KEYGUARD_DATA (./keyguard-data)   PORT (8787)   HOST (127.0.0.1)
+ *
+ * Exposez-le derrière un proxy HTTPS : l'application refuse http:// ailleurs qu'en local.
+ */
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createServer } from 'node:http';
+import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const MAX_BODY = 25 * 1024 * 1024;
+const COLLECTIONS = new Set(['accounts', 'operations', 'events', 'notifications', 'settings', 'devices']);
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const SECURITY = {
+  'Content-Security-Policy': "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.pwnedpasswords.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Opener-Policy': 'same-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+};
+
+const sha = s => createHash('sha256').update(s).digest();
+const same = (a, b) => timingSafeEqual(sha(a), sha(b));
+const str = (v, max = 4096) => typeof v === 'string' && v.length <= max;
+class Http extends Error { constructor(status) { super(String(status)); this.status = status; } }
+
+const validHeader = (h, id) => h && h.value?.vaultId === id && str(h.sealed?.iv) && str(h.sealed?.ct, 20000) && str(h.value?.wraps?.master?.ct) && str(h.value?.kdf?.salt);
+const validKey = k => str(k, 200) && COLLECTIONS.has(k.split('/')[0]) && /^[a-z]+\/[A-Za-z0-9-]+$/.test(k);
+const validRecord = (r, key) => r === null || (r && r.key === key && `${r.collection}/${r.id}` === key && Number.isInteger(r.rev) && Number.isFinite(r.updatedAt) && str(r.iv, 64) && str(r.ct, 5_000_000));
+
+export function createKeyguardServer({ dataDir, registrationKey, webRoot }) {
+  const locks = new Map();
+  /** Une opération à la fois par coffre : la comparaison de version et l'écriture sont indivisibles. */
+  const exclusive = (id, fn) => {
+    const p = (locks.get(id) ?? Promise.resolve()).then(fn, fn);
+    const tail = p.catch(() => {}).then(() => { if (locks.get(id) === tail) locks.delete(id); });
+    locks.set(id, tail);
+    return p;
+  };
+  const file = id => join(dataDir, `${id}.json`);
+  const load = async id => { try { return JSON.parse(await readFile(file(id), 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
+  const save = async (id, v) => {
+    await mkdir(dataDir, { recursive: true, mode: 0o700 });
+    const tmp = `${file(id)}.${randomBytes(6).toString('hex')}.tmp`;
+    const f = await open(tmp, 'w', 0o600);
+    try { await f.writeFile(JSON.stringify(v)); await f.sync(); } finally { await f.close(); }
+    await rename(tmp, file(id));
+  };
+  const body = async req => {
+    const parts = []; let n = 0;
+    for await (const c of req) { n += c.length; if (n > MAX_BODY) throw new Http(413); parts.push(c); }
+    try { return JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { throw new Http(400); }
+  };
+
+  async function api(req, id, action, url) {
+    const token = /^Bearer (.{20,200})$/.exec(req.headers.authorization ?? '')?.[1];
+    if (!token) throw new Http(401);
+    const input = req.method === 'POST' ? await body(req) : null;
+    return exclusive(id, async () => {
+      const v = await load(id);
+      if (req.method === 'POST' && action === '') {
+        if (!same(String(req.headers['x-registration-key'] ?? ''), registrationKey)) throw new Http(403);
+        if (v) throw new Http(409);
+        if (!validHeader(input.header, id)) throw new Http(400);
+        await save(id, { token: sha(token).toString('hex'), seq: 1, header: { seq: 1, value: input.header }, records: {} });
+        return { seq: 1 };
+      }
+      // Même réponse pour un coffre absent ou un mauvais jeton.
+      if (!v || !timingSafeEqual(Buffer.from(v.token, 'hex'), sha(token))) throw new Http(401);
+      if (req.method === 'DELETE' && action === '') { await rm(file(id)); return {}; }
+      if (action !== 'changes') throw new Http(404);
+      if (req.method === 'GET') {
+        const since = Number(url.searchParams.get('since') ?? 0);
+        const changes = Object.entries(v.records).filter(([, r]) => r.seq > since).map(([key, r]) => ({ key, ...r })).sort((a, b) => a.seq - b.seq);
+        return { seq: v.seq, header: v.header, changes };
+      }
+      if (req.method !== 'POST' || !Array.isArray(input.changes)) throw new Http(400);
+      for (const c of input.changes) if (!validKey(c?.key) || !Number.isInteger(c.baseSeq) || !validRecord(c.record, c.key)) throw new Http(400);
+      const out = { accepted: [], conflicts: [], headerSeq: null };
+      if (input.header) {
+        if (!validHeader(input.header.value, id)) throw new Http(400);
+        if (input.header.baseSeq === v.header.seq) { v.header = { seq: ++v.seq, value: input.header.value }; out.headerSeq = v.seq; }
+      }
+      for (const { key, baseSeq, record } of input.changes) {
+        if ((v.records[key]?.seq ?? 0) !== baseSeq) { out.conflicts.push(key); continue; }
+        v.records[key] = { seq: ++v.seq, record };
+        out.accepted.push({ key, seq: v.seq });
+      }
+      await save(id, v);
+      return out;
+    });
+  }
+
+  async function page(url) {
+    const rel = normalize(decodeURIComponent(url.pathname)).replace(/^[/\\]+/, '') || 'index.html';
+    if (rel.startsWith('..')) throw new Http(404);
+    try { return { data: await readFile(join(webRoot, rel)), type: TYPES[extname(rel)] ?? 'application/octet-stream' }; } catch { throw new Http(404); }
+  }
+
+  return createServer(async (req, res) => {
+    const send = (status, type, data, extra = {}) => { res.writeHead(status, { ...SECURITY, 'Content-Type': type, ...extra }); res.end(data); };
+    try {
+      const url = new URL(req.url, 'http://x');
+      const m = /^\/api\/v1\/vaults\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\/([a-z]+))?$/.exec(url.pathname);
+      if (m) return send(200, 'application/json', JSON.stringify(await api(req, m[1], m[2] ?? '', url)), { 'Cache-Control': 'no-store' });
+      if (url.pathname.startsWith('/api/') || req.method !== 'GET' || !webRoot) throw new Http(404);
+      const f = await page(url);
+      return send(200, f.type, f.data, { 'Cache-Control': url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
+    } catch (e) {
+      const status = e instanceof Http ? e.status : 500;
+      if (status === 500) console.error('erreur interne', e.code ?? e.name); // jamais le contenu de la requête
+      send(status, 'application/json', JSON.stringify({ error: status }));
+    }
+  });
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const given = process.env.KEYGUARD_REGISTRATION_KEY;
+  const registrationKey = given || randomBytes(18).toString('base64url');
+  const port = Number(process.env.PORT ?? 8787), host = process.env.HOST ?? '127.0.0.1';
+  createKeyguardServer({ dataDir: process.env.KEYGUARD_DATA ?? 'keyguard-data', registrationKey, webRoot: fileURLToPath(new URL('../dist', import.meta.url)) })
+    .listen(port, host, () => {
+      console.log(`KEYGUARD : http://${host}:${port}`);
+      if (!given) console.log(`Clé d'enregistrement (cette session) : ${registrationKey}`);
+    });
+}

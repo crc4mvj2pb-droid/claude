@@ -22,6 +22,11 @@ const ERRORS: Record<ErrorCode, string> = {
   source_unreachable: 'Have I Been Pwned est injoignable. Rien n’a été conclu sur les mots de passe restants.',
   passkey_unsupported: 'Cet appareil ou ce navigateur ne sait pas protéger une clé par biométrie (WebAuthn PRF).',
   passkey_cancelled: 'La demande biométrique a été annulée ou refusée.',
+  invalid_import: 'Ce fichier n’est pas un export CSV reconnu. Il doit avoir une ligne de titres avec au moins « password » et « url » ou « name ».',
+  invalid_pairing: 'Ce code d’appairage est incomplet ou non valide. Recopiez-le en entier.',
+  sync_unreachable: 'Le serveur de synchronisation ne répond pas. Vos données restent à jour sur cet appareil.',
+  sync_refused: 'Le serveur de synchronisation a refusé l’accès. La clé est fausse, ou ce coffre n’est plus sur le serveur.',
+  sync_rollback: 'Le serveur renvoie des données plus anciennes que celles déjà reçues. Synchronisation arrêtée, rien n’a été modifié ici.',
   other_tab: 'KEYGUARD est déjà ouvert dans un autre onglet. Fermez-le ou verrouillez-le d’abord.',
 };
 export const errorText = (e: unknown) =>
@@ -52,6 +57,7 @@ export const REASONS: Record<ReasonCode, string> = {
   bad_current_password: 'Le service refuse le mot de passe actuel. Il a peut-être été changé ailleurs.',
   change_not_applied: 'Le service a répondu « accepté », mais le nouveau mot de passe ne fonctionne pas. L’ancien ouvre toujours le compte.',
   service_error: 'Le service a renvoyé une erreur. Le changement n’est pas confirmé.',
+  sync_conflict: 'Ce mot de passe a été modifié sur deux appareils en même temps. Les deux versions sont conservées : essayez-les sur le site.',
   timeout: 'Le service n’a pas répondu à temps. Le changement n’est pas confirmé.',
   network: 'La connexion a été coupée. Le changement n’est pas confirmé.',
 };
@@ -88,6 +94,9 @@ export function describeEvent(e: AuditEvent): string {
     case 'unlock_failed': return 'Déverrouillage refusé';
     case 'lock': return e.detail === 'auto' ? 'Verrouillage automatique' : 'Verrouillage';
     case 'password_changed': return CHANGE[e.detail ?? ''] ?? 'Mot de passe modifié';
+    case 'accounts_imported': return `${e.detail} comptes importés`;
+    case 'sync_enabled': return 'Synchronisation activée';
+    case 'sync_disabled': return 'Synchronisation désactivée';
     case 'account_added': return 'Compte ajouté';
     case 'account_updated': return 'Fiche modifiée';
     case 'account_trashed': return 'Mis à la corbeille';
@@ -111,9 +120,11 @@ export const dateTime = (t: number) => DTF.format(t);
 const RTF = new Intl.RelativeTimeFormat('fr-FR', { numeric: 'auto' });
 export function relative(t: number, now: number): string {
   const s = Math.round((t - now) / 1000), a = Math.abs(s);
-  if (a < 60) return s >= 0 ? `dans ${s} s` : 'à l’instant';
+  if (a < 60) return s > 0 ? `dans ${s} s` : 'à l’instant';
   if (a < 3600) return RTF.format(Math.trunc(s / 60), 'minute');
   if (a < 86400) return RTF.format(Math.trunc(s / 3600), 'hour');
   return RTF.format(Math.round(s / 86400), 'day');
 }
+/** Pour un fait passé : l'horloge d'affichage peut avoir quelques secondes de retard sur l'événement. */
+export const ago = (t: number, now: number) => relative(Math.min(t, now), now);
 export const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;

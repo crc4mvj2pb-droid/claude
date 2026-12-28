@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
@@ -14,13 +15,31 @@ const csp = (): Plugin => ({
   transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP }, injectTo: 'head-prepend' }],
 });
 
+/** Manifest V3. Aucun accès aux sites par défaut : chaque adresse est demandée au moment utile. */
+const manifest = (): Plugin => ({
+  name: 'keyguard-manifest',
+  generateBundle() {
+    // Réservé aux tests automatisés, qui ne peuvent pas cliquer sur la demande d'autorisation du navigateur.
+    const granted = process.env.KEYGUARD_E2E_HOSTS?.split(',');
+    this.emitFile({ type: 'asset', fileName: 'manifest.json', source: JSON.stringify({
+      manifest_version: 3, name: 'KEYGUARD', version: '0.2.0', minimum_chrome_version: '120',
+      description: 'Coffre de mots de passe chiffré, remplissage et rotation automatique vérifiée.',
+      action: { default_popup: 'popup.html', default_title: 'KEYGUARD' }, icons: { 48: 'icon-48.png', 128: 'icon-128.png' },
+      permissions: ['activeTab', 'scripting'], optional_host_permissions: ['https://*/*', 'http://localhost/*', 'http://127.0.0.1/*'],
+      ...(granted && { host_permissions: granted }),
+      content_security_policy: { extension_pages: "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" },
+    }, null, 2) });
+    for (const n of [48, 128]) this.emitFile({ type: 'asset', fileName: `icon-${n}.png`, source: readFileSync(new URL(`src/extension/icon-${n}.png`, import.meta.url)) });
+  },
+});
+
 export default defineConfig(({ mode }) => {
   // « single » : un seul fichier HTML pour partager la démo ; la CSP y est celle de l'hébergeur.
-  const single = mode === 'single';
+  const single = mode === 'single', extension = mode === 'extension';
   return {
     base: './',
-    plugins: [react(), single ? viteSingleFile() : csp()],
-    build: { target: 'es2023', outDir: single ? 'dist-single' : 'dist', assetsInlineLimit: single ? 1e8 : 0, chunkSizeWarningLimit: 1200 },
+    plugins: [react(), single ? viteSingleFile() : extension ? manifest() : csp()],
+    build: { target: 'es2023', outDir: single ? 'dist-single' : extension ? 'dist-extension' : 'dist', ...(extension && { modulePreload: false, rollupOptions: { input: ['index.html', 'popup.html'] } }), assetsInlineLimit: single ? 1e8 : 0, chunkSizeWarningLimit: 1200 },
     preview: { headers: { 'Content-Security-Policy': `${CSP}; frame-ancestors 'none'`, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' } },
     test: { include: ['tests/**/*.test.ts'], environment: 'node', testTimeout: 30_000 },
   };

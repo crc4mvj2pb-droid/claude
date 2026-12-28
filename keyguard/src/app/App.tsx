@@ -1,6 +1,6 @@
 import { Bell, FlaskConical, KeyRound, LayoutDashboard, Lock, RefreshCw, Settings as Cog, ShieldCheck, Wand2, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { describeNotification, relative } from './messages';
+import { ago, describeNotification } from './messages';
 import { Dashboard } from './pages/Dashboard';
 import { Entry } from './pages/Entry';
 import { Generator } from './pages/Generator';
@@ -100,7 +100,7 @@ function Bells() {
               setOpen(false);
               if (!n.read) void session.attempt(() => vault.mutate(tx => tx.put('notifications', { ...n, read: true })));
               if (n.accountId) nav.account(n.accountId); else nav.go('security');
-            }}><i className={d.tone} /><span><b>{d.title}</b>{d.body}<time>{relative(n.at, now)}</time></span></button></li>;
+            }}><i className={d.tone} /><span><b>{d.title}</b>{d.body}<time>{ago(n.at, now)}</time></span></button></li>;
           })}</ul>}
       </div>}
     </div>

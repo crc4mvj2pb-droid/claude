@@ -6,8 +6,13 @@ src/core/       TypeScript pur, compilé sans les types DOM (tsconfig.core.json)
   vault/        coffre transactionnel, garde anti-perte, comptes, sauvegarde
   rotation/     moteur, planificateur, contrat de connecteur
   security/     robustesse, analyse, sources de fuites
+  sync/         moteur de synchronisation, fusion sans perte, transport
+  import/       lecture des exports CSV
   demo/         services fictifs et données d'exemple
 src/platform/   adaptateurs web : IndexedDB, passkey, presse-papiers, verrou d'onglet
+src/extension/  fenêtre de l'extension et remplissage
+server/         serveur de synchronisation sans dépendance
+e2e/            parcours dans un vrai navigateur
 src/app/        interface React ; session.ts pilote le cycle de vie
 ```
 
@@ -16,7 +21,7 @@ src/app/        interface React ; session.ts pilote le cycle de vie
 - **TypeScript + React + Vite** : un seul code pour le web, puis Tauri (Windows, macOS), Capacitor (iOS, Android) et une extension.
 - **Noyau sans DOM** : une extension ou une application native fournit un `StoragePort` et réutilise le reste. Le build échoue si le noyau touche à `window`.
 - **WebCrypto** pour AES-GCM, HKDF, HMAC ; **hash-wasm** pour Argon2id, absent de WebCrypto.
-- **Pas de serveur** : rien à pirater à distance dans ce prototype, et aucune promesse de synchronisation.
+- **Serveur facultatif et aveugle** : il range des enregistrements chiffrés et des numéros d'ordre, sans jamais arbitrer.
 - **Le noyau émet des codes, pas des phrases** : traduisible, et aucun texte d'un service (qui pourrait répéter un secret) n'est journalisé.
 
 ## Rotation
@@ -42,6 +47,21 @@ Après un échec ou un doute, le planning du compte est gelé jusqu'à une preuv
 
 Le planificateur ne tourne que coffre ouvert. C'est voulu : sans la clé, personne ne peut lire un mot de passe.
 
-## Vers la synchronisation
+## Synchronisation
 
-Chaque enregistrement est chiffré séparément, avec identifiant et compteur de version. Il manque : transport, authentification des appareils, pierres tombales, et une fusion qui garde **toutes** les versions d'un mot de passe en conflit.
+Chaque enregistrement est chiffré séparément et porte une version. Un appareil envoie ses changements en indiquant la version serveur sur laquelle il s'appuie ; si elle a bougé, le serveur refuse, l'appareil récupère, fusionne **chez lui**, et renvoie.
+
+Fusion d'un compte (`sync/merge.ts`) :
+
+- un seul appareil a changé : l'autre suit ; un secret retiré sans preuve passe dans l'historique ;
+- les deux ont changé, et l'un a **prouvé** son mot de passe après tout ce que l'autre connaît : il l'emporte, le reste va dans l'historique ;
+- sinon : les deux mots de passe sont gardés, marqués « Vérification en attente », et l'utilisateur tranche ;
+- une modification l'emporte sur une suppression concurrente.
+
+`tests/sync.test.ts` enchaîne au hasard rotations, pannes, mensonges du service, éditions et synchronisations sur trois appareils, puis vérifie que le mot de passe qui ouvre vraiment le compte est connu de tous. `KEYGUARD_SEEDS=60` augmente le nombre de tirages.
+
+Avant une rotation programmée, l'appareil se synchronise ; si le serveur est injoignable, elle est reportée. Une rotation manuelle reste possible.
+
+## Extension
+
+La fenêtre de l'extension ne détient ni clé ni coffre. Elle interroge l'onglet KEYGUARD déverrouillé, qui ne répond qu'à elle. Fermer l'onglet verrouille.

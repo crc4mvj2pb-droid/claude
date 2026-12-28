@@ -11,11 +11,12 @@ import { passkeyAvailable, registerPasskey } from '../../platform/web/passkey';
 import { date, errorText } from '../messages';
 import { session, useOpen, useSession } from '../session';
 import { Button, Confirm, Field, Modal, Note, PasswordInput, Segmented, StrengthMeter, Switch } from '../ui/kit';
+import { SyncRows } from '../ui/sync';
 import { FrequencyPicker } from '../ui/schedule';
 import { CodeCard } from './Entry';
 import { GeneratorControls } from './Generator';
 
-const Row = ({ title, hint, children }: { title: string; hint?: ReactNode; children?: ReactNode }) =>
+export const Row = ({ title, hint, children }: { title: string; hint?: ReactNode; children?: ReactNode }) =>
   <div className="set-row"><div><b>{title}</b>{hint && <p>{hint}</p>}</div>{children}</div>;
 const Group = ({ title, children }: { title: string; children: ReactNode }) => <section className="set"><h2>{title}</h2><div>{children}</div></section>;
 
@@ -91,11 +92,11 @@ export function SettingsPage() {
       <Group title="Appareils et synchronisation">
         {devices.map(d => <Row key={d.id} title={d.label + (d.id === s.deviceId ? ' (cet appareil)' : '')} hint={`Première ouverture le ${date(d.firstSeen)}, dernière le ${date(d.lastSeen)}`}>
           {d.id === s.deviceId ? <MonitorSmartphone size={18} /> : <Button onClick={() => void session.attempt(() => vault.mutate(tx => tx.delete('devices', d.id)))}>Retirer de la liste</Button>}</Row>)}
-        <Row title="Synchronisation" hint="Local : ce coffre n’existe que sur cet appareil. La synchronisation chiffrée n’est pas incluse dans ce prototype."><select aria-label="Synchronisation" defaultValue="local"><option value="local">Local</option><option disabled>Cloud chiffré (à venir)</option></select></Row>
+        <SyncRows demo={demo} />
         <Row title="Sauvegarde chiffrée" hint={onlyReal ?? 'Un fichier illisible sans votre mot de passe maître. Il sert aussi à passer sur un autre appareil. Attention : une sauvegarde ancienne contient d’anciens mots de passe.'}><Button disabled={demo} onClick={() => void makeBackup()}><Download size={16} />Exporter</Button></Row>
-        {!demo && <Row title="Effacer ce coffre" hint="Supprime toutes les données de cet appareil."><Button kind="danger" onClick={() => setDialog('erase')}>Effacer</Button></Row>}
+        {!demo && <Row title="Effacer ce coffre" hint={st.sync ? 'Supprime les données de cet appareil. Le serveur et les autres appareils gardent les leurs.' : 'Supprime toutes les données de cet appareil.'}><Button kind="danger" onClick={() => setDialog('erase')}>Effacer</Button></Row>}
       </Group>
-      <p className="fine">KEYGUARD 0.1, prototype non audité.</p>
+      <p className="fine">KEYGUARD 0.2, prototype non audité.</p>
 
       {dialog === 'master' && <MasterDialog onClose={() => setDialog(null)} />}
       {dialog === 'recovery' && <RecoveryDialog onClose={() => setDialog(null)} />}

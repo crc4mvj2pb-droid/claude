@@ -1,5 +1,5 @@
 import type { VaultHeader } from '../../core/crypto/keyring';
-import type { AttemptLog, StoragePort, StoredRecord, WriteBatch } from '../../core/vault/storage';
+import type { AttemptLog, StoragePort, StoredRecord, SyncState, WriteBatch } from '../../core/vault/storage';
 
 const wrap = <T>(r: IDBRequest<T>) => new Promise<T>((ok, ko) => { r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
 
@@ -45,5 +45,10 @@ export class IndexedDbStorage implements StoragePort {
     return v ?? { failures: [], blockedUntil: 0 };
   }
   writeAttempts(l: AttemptLog) { return this.tx(['meta'], t => { t.objectStore('meta').put(l, 'attempts'); }); }
+  async readSync() {
+    const v = await wrap((await this.open()).transaction('meta').objectStore('meta').get('sync')) as SyncState | undefined;
+    return v ?? { cursor: 0, headerSeq: 0, headerTag: '', records: {} };
+  }
+  writeSync(s: SyncState) { return this.tx(['meta'], t => { t.objectStore('meta').put(s, 'sync'); }); }
   destroy() { return this.tx(['meta', 'records'], t => { t.objectStore('meta').clear(); t.objectStore('records').clear(); }); }
 }

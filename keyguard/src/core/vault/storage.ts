@@ -14,6 +14,9 @@ export interface StoredRecord extends Sealed {
 /** Tentatives de déverrouillage échouées, seules données inscriptibles coffre verrouillé. Aucun secret. */
 export interface AttemptLog { failures: number[]; blockedUntil: number }
 
+/** Repères de synchronisation, propres à l'appareil. `tag` = IV de la version connue du serveur. */
+export interface SyncState { cursor: number; headerSeq: number; headerTag: string; records: Record<string, { seq: number; tag: string }> }
+
 export interface WriteBatch { header?: VaultHeader; put?: StoredRecord[]; del?: string[] }
 
 /** Port de stockage. `write` DOIT être atomique et durable avant de se résoudre. */
@@ -23,6 +26,8 @@ export interface StoragePort {
   write(batch: WriteBatch): Promise<void>;
   readAttempts(): Promise<AttemptLog>;
   writeAttempts(log: AttemptLog): Promise<void>;
+  readSync(): Promise<SyncState>;
+  writeSync(s: SyncState): Promise<void>;
   destroy(): Promise<void>;
 }
 
@@ -31,6 +36,9 @@ export class MemoryStorage implements StoragePort {
   header: VaultHeader | null = null;
   records = new Map<string, StoredRecord>();
   attempts: AttemptLog = { failures: [], blockedUntil: 0 };
+  sync: SyncState = { cursor: 0, headerSeq: 0, headerTag: '', records: {} };
+  async readSync() { return structuredClone(this.sync); }
+  async writeSync(s: SyncState) { this.sync = structuredClone(s); }
   async readHeader() { return this.header; }
   async readAll() { return [...this.records.values()]; }
   async write(b: WriteBatch) {
@@ -40,5 +48,5 @@ export class MemoryStorage implements StoragePort {
   }
   async readAttempts() { return this.attempts; }
   async writeAttempts(l: AttemptLog) { this.attempts = l; }
-  async destroy() { this.header = null; this.records.clear(); this.attempts = { failures: [], blockedUntil: 0 }; }
+  async destroy() { this.header = null; await this.writeSync({ cursor: 0, headerSeq: 0, headerTag: '', records: {} }); this.records.clear(); this.attempts = { failures: [], blockedUntil: 0 }; }
 }

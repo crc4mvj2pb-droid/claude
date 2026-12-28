@@ -1,4 +1,4 @@
-import { ArrowRight, Copy, Download, Fingerprint, FlaskConical, Lock, RefreshCw, Upload } from 'lucide-react';
+import { ArrowRight, Copy, Download, Fingerprint, FlaskConical, Lock, MonitorSmartphone, RefreshCw, Upload } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { UnlockMethod } from '../../core/crypto/keyring';
 import { levelOf, strengthOf } from '../../core/security/strength';
@@ -10,11 +10,13 @@ import { Button, Field, Logo, Note, PasswordInput, StrengthMeter, useNow } from 
 export function Entry() {
   const s = useSession();
   const [creating, setCreating] = useState(false);
+  const [pairing, setPairing] = useState(false);
   if (s.phase === 'loading' || s.phase === 'open') return <div className="entry"><p className="muted">Ouverture de KEYGUARD…</p></div>;
   if (s.phase === 'recovery') return <Frame><RecoveryKit /></Frame>;
   if (s.phase === 'totp') return <Frame><Totp /></Frame>;
   if (s.phase === 'locked') return <Frame><Unlock /></Frame>;
-  return <Frame wide={!creating}>{creating ? <Create onBack={() => setCreating(false)} /> : <Welcome onCreate={() => setCreating(true)} />}</Frame>;
+  if (pairing) return <Frame><Pair onBack={() => setPairing(false)} /></Frame>;
+  return <Frame wide={!creating}>{creating ? <Create onBack={() => setCreating(false)} /> : <Welcome onCreate={() => setCreating(true)} onPair={() => setPairing(true)} />}</Frame>;
 }
 
 const Frame = ({ children, wide }: { children: ReactNode; wide?: boolean }) => <div className="entry"><div className={wide ? 'entry-in wide' : 'entry-in'}><div className="brand"><Logo size={34} /><b>KEYGUARD</b></div>{children}</div></div>;
@@ -33,7 +35,20 @@ function useSubmit(fn: () => Promise<unknown>) {
   return { busy, error, run };
 }
 
-function Welcome({ onCreate }: { onCreate: () => void }) {
+function Pair({ onBack }: { onBack: () => void }) {
+  const [code, setCode] = useState('');
+  const { busy, error, run } = useSubmit(() => session.pairDevice(code));
+  return (
+    <form className="stack" onSubmit={e => void run(e)}>
+      <h1>Relier cet appareil</h1>
+      <p className="lead">Sur l’appareil déjà configuré, ouvrez Paramètres, puis Appareils et synchronisation, et copiez le code d’appairage.</p>
+      <Field label="Code d’appairage" error={error} hint="Votre mot de passe maître sera demandé ensuite.">{id => <textarea id={id} className="mono" rows={4} value={code} onChange={e => setCode(e.target.value)} autoComplete="off" spellCheck={false} />}</Field>
+      <div className="row"><Button onClick={onBack}>Retour</Button><Button kind="primary" type="submit" busy={busy} disabled={!code.trim()}>Relier</Button></div>
+    </form>
+  );
+}
+
+function Welcome({ onCreate, onPair }: { onCreate: () => void; onPair: () => void }) {
   const demo = useSubmit(() => session.startDemo());
   const restore = async (f: File | undefined) => { if (f) await session.attempt(async () => session.importBackup(await f.text())); };
   return (
@@ -49,7 +64,8 @@ function Welcome({ onCreate }: { onCreate: () => void }) {
         <Button className="big" onClick={onCreate}>Créer mon coffre<ArrowRight size={18} /></Button>
       </div>
       {demo.error && <p className="error" role="alert">{demo.error}</p>}
-      <label className="link-file"><Upload size={15} />Restaurer une sauvegarde<input type="file" accept="application/json,.json" onChange={e => { void restore(e.target.files?.[0]); e.target.value = ''; }} /></label>
+      <div className="row wrap links"><Button kind="ghost" onClick={onPair}><MonitorSmartphone size={15} />Relier à un autre appareil</Button>
+      <label className="link-file"><Upload size={15} />Restaurer une sauvegarde<input type="file" accept="application/json,.json" onChange={e => { void restore(e.target.files?.[0]); e.target.value = ''; }} /></label></div>
       <p className="fine">Prototype non audité. N’y mettez pas encore vos mots de passe les plus importants.</p>
     </>
   );

@@ -1,11 +1,14 @@
-import { ArrowLeft, Copy, ExternalLink, History, KeyRound, Pencil, Plus, RefreshCw, Search, Star, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeft, Copy, ExternalLink, FileUp, PlugZap, History, KeyRound, Pencil, Plus, RefreshCw, Search, Star, Trash2, Undo2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { nextcloudBase } from '../../core/rotation/connectors/nextcloud';
+import { isExtension, requestOrigin } from '../../platform/web/extension';
+import { ImportDialog } from '../ui/import';
 import { generatePassword } from '../../core/generator';
 import { activeBreach, type Issue } from '../../core/security/analysis';
 import type { Account, Category } from '../../core/types';
 import { normalizeUrl, TRASH_DAYS, type AccountInput } from '../../core/vault/accounts';
 import { isUnresolved } from '../../core/vault/guard';
-import { CATEGORIES, date, dateTime, ISSUES, relative } from '../messages';
+import { ago, CATEGORIES, date, dateTime, ISSUES, relative } from '../messages';
 import { nav, useNav } from '../nav';
 import { session, useOpen, useSession } from '../session';
 import { Avatar, Button, Confirm, Empty, Field, IconButton, LevelBadge, Modal, Note, PasswordInput, SecretValue, StrengthMeter, useNow } from '../ui/kit';
@@ -19,6 +22,7 @@ export function VaultPage() {
   const { vault } = useOpen();
   const { account, draftPassword } = useNav();
   const [q, setQ] = useState('');
+  const [importing, setImporting] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
   const [editing, setEditing] = useState<Account | 'new' | null>(draftPassword ? 'new' : null);
   const health = new Map(s.health().accounts.map(h => [h.account.id, h]));
@@ -39,7 +43,7 @@ export function VaultPage() {
   return (
     <div className={selected ? 'page vault has-detail' : 'page vault'}>
       <div className="vault-list">
-        <header className="page-head"><h1>My Vault</h1><Button kind="primary" onClick={() => setEditing('new')}><Plus size={16} />Ajouter</Button></header>
+        <header className="page-head"><h1>My Vault</h1><div className="row"><Button onClick={() => setImporting(true)}><FileUp size={16} />Importer</Button><Button kind="primary" onClick={() => setEditing('new')}><Plus size={16} />Ajouter</Button></div></header>
         <div className="search"><Search size={17} /><input id="vault-search" type="search" aria-label="Rechercher un compte" placeholder="Rechercher un service, un identifiant…" value={q} onChange={e => setQ(e.target.value)} /></div>
         <div className="chips">{filters.map(([f, l]) => <button type="button" key={f} aria-pressed={f === filter} onClick={() => setFilter(f)}>{l}</button>)}</div>
         {list.length === 0 ? <Empty icon={<KeyRound size={26} />} title={live.length ? 'Aucun compte ne correspond' : 'Votre coffre est vide'}><p>{live.length ? 'Modifiez la recherche ou le filtre.' : 'Ajoutez un premier compte pour commencer.'}</p></Empty>
@@ -54,17 +58,25 @@ export function VaultPage() {
       </div>
       {selected ? <Detail key={selected.id} a={selected} issues={health.get(selected.id)?.issues ?? []} onEdit={() => setEditing(selected)} />
         : <div className="detail blank"><KeyRound size={28} /><p>Choisissez un compte pour voir sa fiche.</p></div>}
+      {importing && <ImportDialog onClose={() => setImporting(false)} />}
       {editing && <Editor account={editing === 'new' ? null : editing} initial={draftPassword} onClose={close} />}
     </div>
   );
 }
 
 function Detail({ a, issues, onEdit }: { a: Account; issues: Issue[]; onEdit: () => void }) {
-  const { vault, accounts, registry } = useOpen();
+  const { vault, accounts, registry, engine } = useOpen();
   const s = useSession();
   const now = useNow(30_000);
   const [ask, setAsk] = useState<'trash' | 'purge' | 'history' | null>(null);
   const h = s.health().accounts.find(x => x.account.id === a.id);
+  const [testing, setTesting] = useState(false);
+  const test = async () => {
+    setTesting(true);
+    const r = await session.attempt(() => engine.checkCurrent(a.id));
+    setTesting(false);
+    if (r) session.toast(r === 'valid' ? 'good' : 'warn', r === 'valid' ? `${a.name} : connexion réussie avec ce mot de passe.` : r === 'invalid' ? `${a.name} refuse ce mot de passe.` : `${a.name} n’a pas donné de réponse claire. S’il utilise la 2FA, seule la procédure sur son site fonctionne.`);
+  };
   const open = isUnresolved(a), running = a.rotation.state === 'in_progress';
   const breach = activeBreach(a);
   const c = registry.for(a);
@@ -96,16 +108,17 @@ function Detail({ a, issues, onEdit }: { a: Account; issues: Issue[]; onEdit: ()
         {a.url && <div><dt>Site web</dt><dd>{c.simulated ? <span>{new URL(a.url).hostname}</span> : <a href={a.url} target="_blank" rel="noopener noreferrer">{new URL(a.url).hostname}<ExternalLink size={14} /></a>}</dd></div>}
         {a.notes && <div><dt>Notes</dt><dd className="pre">{a.notes}</dd></div>}
         {h && <div><dt>Robustesse</dt><dd><LevelBadge level={h.level} /></dd></div>}
-        <div><dt>Dernier changement</dt><dd>{date(a.passwordChangedAt)} ({relative(a.passwordChangedAt, now)})</dd></div>
+        <div><dt>Dernier changement</dt><dd>{date(a.passwordChangedAt)} ({ago(a.passwordChangedAt, now)})</dd></div>
         <div><dt>État connu</dt><dd>{verifiedText(a.current)}</dd></div>
         <div><dt>Fuites connues</dt><dd>{!breach ? 'Pas encore vérifié' : breach.count ? `Vu ${breach.count.toLocaleString('fr-FR')} fois (Have I Been Pwned)` : `Absent au ${date(breach.checkedAt)}`}</dd></div>
       </dl>
       {issues.length > 0 && <Note tone="warn">{issues.map(i => ISSUES[i]).join('. ')}.{h?.reusedWith.length ? ` Partagé avec ${h.reusedWith.join(', ')}.` : ''}</Note>}
 
       {!a.deletedAt && <section><h3>Rotation</h3>
-        <p className="muted">{c.mode === 'guided' ? 'Procédure guidée : KEYGUARD prépare le mot de passe, vous le changez sur le site.' : 'Automatique, simulée avec un service fictif.'}</p>
+        <p className="muted">{a.connectorId === 'nextcloud' && c.mode === 'guided' ? 'Compte Nextcloud : la rotation automatique fonctionne dans l’extension KEYGUARD. Ici, procédure guidée.' : c.mode === 'guided' ? 'Procédure guidée : KEYGUARD prépare le mot de passe, vous le changez sur le site.' : c.simulated ? 'Automatique, simulée avec un service fictif.' : `Automatique, par l’API officielle de ${c.label}.`}</p>
         <ScheduleControl account={a} />
         {!open && <Button onClick={() => nav.rotate(a.id)}><RefreshCw size={16} />Renouveler maintenant</Button>}
+        {!open && c.mode === 'automatic' && !c.simulated && <Button busy={testing} onClick={() => void test()}><PlugZap size={16} />Tester la connexion</Button>}
         {running && <Button onClick={() => nav.rotate(a.id)}>Suivre la rotation en cours</Button>}
         <BehaviorPicker account={a} />
       </section>}
@@ -127,17 +140,24 @@ function Detail({ a, issues, onEdit }: { a: Account; issues: Issue[]; onEdit: ()
 function Editor({ account, initial, onClose }: { account: Account | null; initial: string | null; onClose: () => void }) {
   const { vault, accounts } = useOpen();
   const [f, setF] = useState<AccountInput>(() => account
-    ? { name: account.name, url: account.url, username: account.username, password: account.current.value, category: account.category, notes: account.notes }
-    : { name: '', url: '', username: '', password: initial ?? '', category: 'other', notes: '' });
+    ? { name: account.name, url: account.url, username: account.username, password: account.current.value, category: account.category, notes: account.notes, connectorId: account.connectorId }
+    : { name: '', url: '', username: '', password: initial ?? '', category: 'other', notes: '', connectorId: 'manual' });
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<AccountInput>) => setF(x => ({ ...x, ...p }));
   const url = normalizeUrl(f.url);
   const blocked = !!account && isUnresolved(account);
+  const nextcloud = f.connectorId === 'nextcloud';
+  const unsafe = nextcloud && !!url && !nextcloudBase(url);
   const changed = !!account && f.password !== account.current.value;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (url === null) return;
+    if (url === null || unsafe) return;
     setBusy(true);
+    if (nextcloud && isExtension && !(await requestOrigin(url))) {
+      setBusy(false);
+      session.toast('warn', 'Sans accès à cette adresse, KEYGUARD ne peut pas changer le mot de passe tout seul.');
+      return;
+    }
     const ok = await session.attempt(async () => {
       if (account) await accounts.update(account.id, { ...f, url });
       else nav.account((await accounts.add({ ...f, url })).id);
@@ -158,9 +178,10 @@ function Editor({ account, initial, onClose }: { account: Account | null; initia
           <div className="row between wrap"><StrengthMeter password={f.password} inputs={[f.name, f.username]} />
             <Button kind="ghost" disabled={blocked} onClick={() => set({ password: generatePassword(vault.settings.rotation.generator) })}><RefreshCw size={15} />Générer</Button></div>
           <Field label="Catégorie">{id => <select id={id} value={f.category} onChange={e => set({ category: e.target.value as Category })}>{Object.entries(CATEGORIES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}</Field>
+          {!session.demo && (isExtension || nextcloud) && <Field label="Rotation" error={unsafe ? 'Nextcloud exige une adresse https://.' : null} hint={nextcloud ? (isExtension ? 'KEYGUARD change le mot de passe par l’API officielle de votre instance, puis se connecte pour vérifier. Indiquez l’adresse de l’instance.' : 'Automatique dans l’extension KEYGUARD seulement. Ici, la procédure reste guidée.') : 'Convient à tous les sites.'}>{id => <select id={id} disabled={blocked} value={f.connectorId} onChange={e => set({ connectorId: e.target.value })}><option value="manual">Guidée</option><option value="nextcloud">Automatique : Nextcloud</option></select>}</Field>}
           <Field label="Notes (chiffrées aussi)">{id => <textarea id={id} rows={3} value={f.notes} onChange={e => set({ notes: e.target.value })} />}</Field>
         </div>
-        <footer><Button onClick={onClose}>Annuler</Button><Button kind="primary" type="submit" busy={busy} disabled={!f.name.trim() || !f.password || url === null}>{account ? 'Enregistrer' : 'Ajouter au coffre'}</Button></footer>
+        <footer><Button onClick={onClose}>Annuler</Button><Button kind="primary" type="submit" busy={busy} disabled={!f.name.trim() || !f.password || url === null || unsafe || (nextcloud && !url)}>{account ? 'Enregistrer' : 'Ajouter au coffre'}</Button></footer>
       </form>
     </Modal>
   );

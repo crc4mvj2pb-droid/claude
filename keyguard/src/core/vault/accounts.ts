@@ -6,6 +6,8 @@ import { assertResolved, type Vault } from './vault';
 
 export interface AccountInput {
   name: string; url: string; username: string; password: string; category: Category; notes: string;
+  /** Absent : inchangé (ou guidé pour un nouveau compte). */
+  connectorId?: string;
 }
 
 export const newSecret = (value: string, now: number): Secret =>
@@ -29,7 +31,7 @@ export function buildAccount(input: AccountInput, now: number, everyDays: number
     id: uuid(), name: input.name.trim(), url: input.url, username: input.username.trim(), category: input.category,
     notes: input.notes, favorite: false, createdAt: now, updatedAt: now, passwordChangedAt: now, connectorId,
     current: newSecret(input.password, now), candidate: null, quarantine: [], history: [],
-    rotation: { enabled: false, everyDays, nextAt: null, state: 'idle', reason: null, operationId: null, attemptStarted: false, dueNotifiedAt: null },
+    rotation: { enabled: false, everyDays, nextAt: null, state: 'idle', reason: null, operationId: null, attemptStarted: false, deviceId: null, dueNotifiedAt: null },
     breach: null, deletedAt: null,
   };
 }
@@ -42,10 +44,19 @@ export class AccountService {
 
   add(input: AccountInput): Promise<Account> {
     return this.vault.mutate(tx => {
-      const a = buildAccount(input, tx.now, this.vault.settings.rotation.defaultDays);
+      const a = buildAccount(input, tx.now, this.vault.settings.rotation.defaultDays, input.connectorId);
       tx.put('accounts', a);
       tx.event('account_added', { accountId: a.id, accountName: a.name });
       return a;
+    });
+  }
+
+  /** Import groupé : tout ou rien. */
+  addMany(inputs: AccountInput[]): Promise<number> {
+    return this.vault.mutate(tx => {
+      for (const i of inputs) tx.put('accounts', buildAccount(i, tx.now, this.vault.settings.rotation.defaultDays));
+      tx.event('accounts_imported', { detail: String(inputs.length) });
+      return inputs.length;
     });
   }
 
@@ -61,6 +72,7 @@ export class AccountService {
         if (a.rotation.enabled) a.rotation.nextAt = nextDate(a, tx.now);
         tx.event('password_changed', { accountId: id, accountName: input.name, detail: 'edit' });
       } else tx.event('account_updated', { accountId: id, accountName: input.name });
+      if (input.connectorId && input.connectorId !== a.connectorId) { assertResolved(a); a.connectorId = input.connectorId; }
       a.name = input.name.trim(); a.url = input.url; a.username = input.username.trim();
       a.category = input.category; a.notes = input.notes; a.updatedAt = tx.now;
       tx.put('accounts', a);

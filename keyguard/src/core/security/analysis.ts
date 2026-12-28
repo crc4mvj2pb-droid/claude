@@ -1,7 +1,17 @@
 import type { Account } from '../types';
-import { levelOf, strengthOf, type StrengthLevel } from './strength';
+import { levelOf, strengthOf, type Strength, type StrengthLevel } from './strength';
 
 export const DAY = 86_400_000;
+
+/** Seul le résultat est gardé, jamais le mot de passe. Vidé au verrouillage. */
+const cache = new Map<string, Strength>();
+export const forgetStrengths = () => cache.clear();
+function strengthOfAccount(a: Account): Strength {
+  const key = `${a.current.id}/${a.name}/${a.username}`;
+  let s = cache.get(key);
+  if (!s) { s = strengthOf(a.current.value, [a.name, a.username, a.username.split('@')[0] ?? '']); cache.set(key, s); }
+  return s;
+}
 export const OLD_AFTER_DAYS = 365;
 
 export type Issue = 'breached' | 'unresolved' | 'failed' | 'weak' | 'reused' | 'old';
@@ -30,7 +40,7 @@ export function analyzeVault(all: Account[], now: number): VaultHealth {
   for (const a of accounts) groups.set(a.current.value, [...(groups.get(a.current.value) ?? []), a]);
 
   const health = accounts.map((account): AccountHealth => {
-    const s = strengthOf(account.current.value, [account.name, account.username, account.username.split('@')[0] ?? '']);
+    const s = strengthOfAccount(account);
     const level = levelOf(s);
     const reusedWith = groups.get(account.current.value)!.filter(o => o.id !== account.id).map(o => o.name);
     const issues: Issue[] = [];

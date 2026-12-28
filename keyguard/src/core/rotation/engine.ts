@@ -20,7 +20,7 @@ import type { AutomaticConnector, ChangeResult, ConnectorContext, ConnectorRegis
 
 const STEPS: StepId[] = ['generate', 'strength', 'attempt', 'verify', 'store', 'replace', 'archive'];
 
-export interface EngineOptions { callTimeoutMs?: number; verifyAttempts?: number; retryDelayMs?: number }
+export interface EngineOptions { callTimeoutMs?: number; verifyAttempts?: number; retryDelayMs?: number; deviceId?: string }
 export type RecheckResult = 'new' | 'old' | 'none' | 'unknown';
 
 const NOTIFICATION: Partial<Record<ReasonCode, NotificationKind>> = {
@@ -39,11 +39,13 @@ export class RotationEngine {
   private readonly timeout: number;
   private readonly attempts: number;
   private readonly retryDelay: number;
+  private readonly deviceId: string | null;
 
   constructor(private readonly vault: Vault, private readonly connectors: ConnectorRegistry, o: EngineOptions = {}) {
     this.timeout = o.callTimeoutMs ?? 20_000;
     this.attempts = o.verifyAttempts ?? 2;
     this.retryDelay = o.retryDelayMs ?? 900;
+    this.deviceId = o.deviceId ?? null;
   }
 
   isRunning(accountId: string) { return this.running.has(accountId); }
@@ -63,21 +65,22 @@ export class RotationEngine {
   }
 
   private async run(accountId: string, trigger: Operation['trigger']): Promise<OperationStatus> {
-    const account = this.vault.get('accounts', accountId);
-    if (!account || account.deletedAt) throw new KeyguardError('not_found');
-    const connector = this.connectors.for(account);
+    const found = this.vault.get('accounts', accountId);
+    if (!found || found.deletedAt) throw new KeyguardError('not_found');
+    const connector = this.connectors.for(found);
 
     // Étapes 1 et 2 : générer, contrôler, puis persister le candidat à côté de l'ancien.
     const next = this.generateStrong();
     const opId = uuid();
-    await this.vault.mutate(tx => {
+    // Le compte est relu dans la transaction : une synchronisation a pu le mettre à jour entre-temps.
+    const account = await this.vault.mutate(tx => {
       const a = tx.get('accounts', accountId);
       const { state } = a.rotation;
       if (state === 'in_progress') throw new KeyguardError('rotation_running');
       if (state === 'requires_action' || (state === 'failed' && trigger === 'scheduled')) throw new KeyguardError('unresolved_rotation');
       if (a.candidate) a.quarantine = [a.candidate, ...a.quarantine];
       a.candidate = newSecret(next, tx.now);
-      a.rotation = { ...a.rotation, state: 'in_progress', reason: null, operationId: opId, attemptStarted: false, dueNotifiedAt: null };
+      a.rotation = { ...a.rotation, state: 'in_progress', reason: null, operationId: opId, attemptStarted: false, deviceId: this.deviceId, dueNotifiedAt: null };
       const op: Operation = {
         id: opId, accountId, accountName: a.name, connectorId: connector.id, simulated: connector.simulated, sample: false, trigger,
         startedAt: tx.now, finishedAt: null, status: 'in_progress', reason: null, confirmedBy: null, resolvedWith: null,
@@ -87,6 +90,7 @@ export class RotationEngine {
       setStep(op, 'strength', 'done', tx.now);
       tx.put('accounts', a);
       tx.put('operations', op);
+      return a;
     });
 
     if (connector.mode === 'guided') {
@@ -180,7 +184,7 @@ export class RotationEngine {
       const opId = a.rotation.operationId;
       const delay = changed ? a.rotation.everyDays : Math.min(7, a.rotation.everyDays);
       a.rotation = {
-        ...a.rotation, state: 'idle', reason: null, operationId: null, attemptStarted: false, dueNotifiedAt: null,
+        ...a.rotation, state: 'idle', reason: null, operationId: null, attemptStarted: false, deviceId: null, dueNotifiedAt: null,
         nextAt: a.rotation.enabled ? tx.now + delay * DAY : null,
       };
       tx.put('accounts', a, { confirmedSecretId: chosen.id });
@@ -256,13 +260,31 @@ export class RotationEngine {
 
   /** Au déverrouillage : une rotation « en cours » a été coupée (fermeture, panne). On ne devine pas son issue. */
   async recoverInterrupted(): Promise<number> {
-    const cut = this.vault.list('accounts').filter(a => a.rotation.state === 'in_progress' && !this.running.has(a.id));
+    const now = this.vault.clock();
+    const cut = this.vault.list('accounts').filter(a => {
+      if (a.rotation.state !== 'in_progress' || this.running.has(a.id)) return false;
+      if (a.rotation.deviceId === this.deviceId) return true;
+      // Menée par un autre appareil : on lui laisse dix minutes avant de la déclarer interrompue.
+      return now - (a.candidate?.createdAt ?? 0) > 10 * 60_000;
+    });
     for (const a of cut) {
       const sent = a.rotation.attemptStarted;
       await this.suspend(a.id, a.rotation.operationId!, sent ? 'requires_action' : 'failed',
         sent ? 'interrupted' : 'interrupted_before_change', sent ? 'unknown' : 'skipped', sent ? 'unknown' : 'skipped');
     }
     return cut.length;
+  }
+
+  /** Essaie le mot de passe actuel sans rien changer d'autre que sa date de vérification. */
+  checkCurrent(accountId: string): Promise<VerifyResult> {
+    return this.exclusive(accountId, async () => {
+      const a = this.vault.get('accounts', accountId);
+      const c = a && this.connectors.for(a);
+      if (!a || c?.mode !== 'automatic') throw new KeyguardError('not_found');
+      const r = await this.verify(c, a, a.current.value);
+      if (r === 'valid') await this.markCurrentVerified(accountId);
+      return r;
+    });
   }
 
   private generateStrong(): string {

@@ -41,6 +41,7 @@ export type Connector = AutomaticConnector | GuidedConnector;
 export class ConnectorRegistry {
   private readonly map = new Map<string, Connector>();
   register(c: Connector): this { this.map.set(c.id, c); return this; }
+  has(id: string) { return this.map.has(id); }
   /** Connecteur inconnu (ex. coffre restauré ailleurs) : on retombe sur la procédure guidée, jamais sur une erreur. */
   for(a: Pick<Account, 'connectorId'>): Connector { return this.map.get(a.connectorId) ?? manualConnector; }
 }

@@ -1,9 +1,10 @@
-import { addPasskey, createKeyring, openJson, rewrapMaster, rewrapRecovery, sealJson, unlockKeyring, type UnlockMethod, type VaultHeader } from '../crypto/keyring';
+import { addPasskey, createKeyring, openJson, rewrapMaster, rewrapRecovery, sealJson, unlockKeyring, type Sealed, type UnlockMethod, type VaultHeader } from '../crypto/keyring';
 import type { Bytes } from '../crypto/bytes';
 import { uuid } from '../crypto/random';
 import { KeyguardError } from '../errors';
 import { PRESETS } from '../generator';
 import type { Account, AuditEvent, CollectionName, Collections, EventType, Settings } from '../types';
+import { follow, reconcile } from '../sync/merge';
 import { assertNoCredentialLoss, isUnresolved } from './guard';
 import type { StoragePort, StoredRecord } from './storage';
 
@@ -21,6 +22,7 @@ export const defaultSettings = (): Settings => ({
   notifications: { rotationSuccess: true, security: true, system: false },
   rotation: { defaultDays: 90, autoRun: true, keepHistory: false, generator: { ...PRESETS.strong } },
   totpSecret: null,
+  sync: null,
 });
 
 /** Vue transactionnelle : tout ou rien, sur disque comme en mémoire. */
@@ -64,6 +66,8 @@ export class Tx {
 export class Vault {
   private state = emptyState();
   private revs = new Map<string, number>();
+  private tags = new Map<string, string>();
+  private updated = new Map<string, number>();
   private queue: Promise<unknown> = Promise.resolve();
   private listeners = new Set<() => void>();
   version = 0;
@@ -94,6 +98,8 @@ export class Vault {
         const value = await openJson<{ id: string }>(key, r, vault.context(r));
         (vault.state[r.collection] as Map<string, unknown>).set(r.id, value);
         vault.revs.set(r.key, r.rev);
+        vault.tags.set(r.key, r.iv);
+        vault.updated.set(r.key, r.updatedAt);
       }
     } catch { throw new KeyguardError('corrupted'); }
     if (!vault.state.settings.has('settings')) throw new KeyguardError('corrupted');
@@ -126,7 +132,8 @@ export class Vault {
       }));
       await this.storage.write({ ...(header && { header }), put, del: [...tx.dels.keys()] });
       if (header) this.header_ = header;
-      for (const r of put) this.revs.set(r.key, r.rev);
+      for (const r of put) { this.revs.set(r.key, r.rev); this.tags.set(r.key, r.iv); this.updated.set(r.key, r.updatedAt); }
+      for (const k of tx.dels.keys()) this.tags.delete(k);
       for (const { collection, value } of tx.puts.values()) (this.state[collection] as Map<string, unknown>).set(value.id, value);
       for (const { collection, id } of tx.dels.values()) this.state[collection].delete(id);
       this.version++;
@@ -136,6 +143,75 @@ export class Vault {
     this.queue = run.catch(() => undefined);
     return run;
   }
+
+  // --- Synchronisation --------------------------------------------------------------------------
+  /** Identifie la version chiffrée d'un enregistrement (son IV, unique). undefined = absent. */
+  tag(key: string) { return this.tags.get(key); }
+
+  /**
+   * Applique des versions venues d'un autre appareil, en une transaction.
+   * `unchanged(key)` : l'appareil local n'a rien modifié depuis la dernière synchronisation.
+   */
+  applyRemote(changes: { key: string; record: StoredRecord | null }[], unchanged: (key: string) => boolean, isRotating: (id: string) => boolean): Promise<void> {
+    const run = this.queue.then(async () => {
+      const key = this.key;
+      if (!key) throw new KeyguardError('locked');
+      const verbatim: { r: StoredRecord; value: { id: string } }[] = [];
+      const merged = new Tx(this.state, this.clock());
+      const gone: { key: string; collection: CollectionName; id: string }[] = [];
+
+      for (const c of changes) {
+        const [collection, id] = c.key.split('/') as [CollectionName, string];
+        const local = this.state[collection]?.get(id);
+        if (collection === 'accounts' && isRotating(id)) throw new KeyguardError('rotation_running');
+        if (!c.record) {
+          if (local && unchanged(c.key)) gone.push({ key: c.key, collection, id });
+          continue;
+        }
+        const r = c.record;
+        if (r.key !== c.key || r.collection !== collection || r.id !== id || !this.state[collection]) throw new KeyguardError('corrupted');
+        if (this.tags.get(c.key) === r.iv) continue;
+        let value: { id: string };
+        try { value = await openJson<{ id: string }>(key, r, this.context(r)); } catch { throw new KeyguardError('corrupted'); }
+        const known = this.revs.get(c.key) ?? 0;
+        // Version plus récente et rien de modifié ici : reprise telle quelle. Une vieille version rejouée passe par la fusion.
+        const simple = !local || (unchanged(c.key) && r.rev > known);
+        if (collection === 'accounts' && local) {
+          const mine = local as Account, theirs = value as Account;
+          const next = simple ? follow(mine, theirs) : theirs.updatedAt >= mine.updatedAt ? reconcile(theirs, mine) : reconcile(mine, theirs);
+          if (next === theirs) verbatim.push({ r, value });
+          else { this.revs.set(c.key, Math.max(known, r.rev)); merged.puts.set(c.key, { collection, value: next }); }
+        } else if (simple) verbatim.push({ r, value });
+        else if (r.updatedAt >= (this.updated.get(c.key) ?? 0)) verbatim.push({ r, value });
+        else this.revs.set(c.key, Math.max(known, r.rev)); // la version locale, plus récente, sera renvoyée
+      }
+
+      const put = await Promise.all([...merged.puts].map(async ([k, { collection, value }]): Promise<StoredRecord> => {
+        const meta = { key: k, collection, id: value.id, rev: (this.revs.get(k) ?? 0) + 1, updatedAt: merged.now };
+        return { ...meta, ...(await sealJson(key, value, this.context(meta))) };
+      }));
+      if (!put.length && !verbatim.length && !gone.length) return;
+      await this.storage.write({ put: [...put, ...verbatim.map(v => v.r)], del: gone.map(g => g.key) });
+      for (const r of [...put, ...verbatim.map(v => v.r)]) { this.revs.set(r.key, r.rev); this.tags.set(r.key, r.iv); this.updated.set(r.key, r.updatedAt); }
+      for (const { collection, value } of merged.puts.values()) (this.state[collection] as Map<string, unknown>).set(value.id, value);
+      for (const { r, value } of verbatim) (this.state[r.collection] as Map<string, unknown>).set(r.id, value);
+      for (const g of gone) { this.state[g.collection].delete(g.id); this.tags.delete(g.key); }
+      this.version++;
+      for (const l of this.listeners) l();
+    });
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  private need(): CryptoKey { if (!this.key) throw new KeyguardError('locked'); return this.key; }
+  sealHeader(h: VaultHeader): Promise<Sealed> { return sealJson(this.need(), h, `keyguard/v1/header/${h.vaultId}`); }
+  /** Refuse un en-tête que le serveur aurait forgé : lui n'a pas la clé de coffre. */
+  async openHeader(s: Sealed): Promise<VaultHeader> {
+    try { return await openJson<VaultHeader>(this.need(), s, `keyguard/v1/header/${this.header_.vaultId}`); }
+    catch { throw new KeyguardError('corrupted'); }
+  }
+  /** Mot de passe maître ou code changé sur un autre appareil. La passkey locale est conservée. */
+  adoptHeader(h: VaultHeader) { return this.mutate(() => undefined, { ...h, wraps: { ...h.wraps, passkey: this.header_.wraps.passkey } }); }
 
   /** Attend les écritures en cours, puis oublie la clé et toutes les données déchiffrées. */
   async lock(): Promise<void> {

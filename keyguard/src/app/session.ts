@@ -8,11 +8,14 @@ import { DemoServiceHub } from '../core/demo/services';
 import { KeyguardError } from '../core/errors';
 import { generatePassword, PRESETS } from '../core/generator';
 import { ConnectorRegistry, manualConnector } from '../core/rotation/connector';
+import { nextcloudConnector } from '../core/rotation/connectors/nextcloud';
 import { RotationEngine } from '../core/rotation/engine';
 import { Scheduler } from '../core/rotation/scheduler';
-import { analyzeVault, type VaultHealth } from '../core/security/analysis';
+import { analyzeVault, forgetStrengths, type VaultHealth } from '../core/security/analysis';
 import { HibpPasswords } from '../core/security/breach';
 import { loadStrength } from '../core/security/strength';
+import { newSyncToken, pair, pairingCode, remoteHeader, SyncEngine } from '../core/sync/engine';
+import { httpTransport, syncOrigin } from '../core/sync/transport';
 import type { AppNotification, Settings } from '../core/types';
 import { AccountService } from '../core/vault/accounts';
 import { assertAllowed, recordFailure } from '../core/vault/attempts';
@@ -20,6 +23,7 @@ import { exportBackup, importBackup } from '../core/vault/backup';
 import { MemoryStorage, type StoragePort } from '../core/vault/storage';
 import { Vault } from '../core/vault/vault';
 import { acquireTabLock, copySecret, deviceLabel, prefs } from '../platform/web/browser';
+import { isExtension, onAsk, requestOrigin, siteOf } from '../platform/web/extension';
 import { IndexedDbStorage } from '../platform/web/indexeddb';
 import { unlockWithPasskey } from '../platform/web/passkey';
 import { describeNotification, errorText } from './messages';
@@ -44,11 +48,14 @@ class Session {
   blockedUntil = 0;
   checkingBreaches = false;
   open: Open | null = null;
+  sync: { state: 'off' | 'busy' | 'ok' | 'error'; at: number | null; error: string | null } = { state: 'off', at: null, error: null };
   deviceId = '';
 
   private real: StoragePort = new IndexedDbStorage();
   private demoState: { storage: MemoryStorage; hub: DemoServiceHub; password: string } | null = null;
   private pending: { vault: Vault; method: Method } | null = null;
+  private syncer: SyncEngine | null = null;
+  private syncTimer: ReturnType<typeof setTimeout> | undefined;
   private closing: Promise<void> = Promise.resolve();
   private releaseTab: (() => void) | null = null;
   private seen = new Set<string>();
@@ -75,6 +82,16 @@ class Session {
     };
     setInterval(idle, 5000);
     document.addEventListener('visibilitychange', idle);
+    addEventListener('focus', () => this.queueSync(200));
+    addEventListener('online', () => this.queueSync(200));
+    setInterval(() => this.queueSync(0), 60_000);
+    onAsk(m => {
+      if (this.phase !== 'open' || !this.open || this.demo) return undefined; // verrouillé : pas de réponse
+      const match = this.open.vault.list('accounts').filter(a => !a.deletedAt && siteOf(a.url) === m.host);
+      if (m.type === 'kg:find') return { items: match.map(a => ({ id: a.id, name: a.name, username: a.username, pending: a.rotation.state !== 'idle' })) };
+      const a = match.find(x => x.id === m.id);
+      return a ? { username: a.username, password: a.current.value } : undefined;
+    });
     try { await loadStrength(); } catch { /* l'écran suivant signalera l'erreur au premier usage */ }
     await this.toEntry();
   }
@@ -164,9 +181,15 @@ class Session {
     this.pending = null;
     const registry = new ConnectorRegistry().register(manualConnector);
     if (this.demoState) registry.register(this.demoState.hub.connector());
-    const engine = new RotationEngine(vault, registry);
+    // Une page web ordinaire est bloquée par CORS : seul l'extension peut parler à une instance Nextcloud.
+    if (isExtension && !this.demoState) registry.register(nextcloudConnector());
+    const engine = new RotationEngine(vault, registry, { deviceId: this.deviceId });
     const accounts = new AccountService(vault);
-    const scheduler = new Scheduler(vault, engine);
+    const scheduler = new Scheduler(vault, engine, async () => {
+      if (!this.syncer) return true;
+      await this.runSync();
+      return this.sync.state === 'ok';
+    });
 
     const { failures } = await this.storage.readAttempts();
     this.seen = new Set(vault.list('notifications').map(n => n.id));
@@ -185,21 +208,78 @@ class Session {
     this.open = { vault, engine, accounts, registry, scheduler };
     this.lastActivity = Date.now();
     this.setTheme(vault.settings.theme);
-    vault.subscribe(() => { this.announce(); this.bump(); });
+    this.startSync();
+    vault.subscribe(() => { this.announce(); this.bump(); this.queueSync(2500); });
     this.phase = 'open';
     this.announce();
     this.bump();
     await engine.recoverInterrupted();
     await accounts.purgeExpired();
-    scheduler.start();
+    await this.runSync();
+    if (this.open?.engine === engine) scheduler.start();
   }
+
+  // --- Synchronisation --------------------------------------------------------------------------
+  private startSync() {
+    const o = this.open!, cfg = o.vault.settings.sync;
+    this.syncer = cfg && !this.demo ? new SyncEngine(o.vault, this.storage, httpTransport(cfg, o.vault.header.vaultId), id => o.engine.isRunning(id)) : null;
+    this.sync = { state: this.syncer ? 'busy' : 'off', at: null, error: null };
+  }
+  private queueSync(ms: number) {
+    if (!this.syncer) return;
+    clearTimeout(this.syncTimer);
+    this.syncTimer = setTimeout(() => void this.runSync(), ms);
+  }
+  async runSync(): Promise<void> {
+    const s = this.syncer, o = this.open;
+    if (!s || !o) return;
+    try {
+      await s.run();
+      await o.engine.recoverInterrupted();
+      this.sync = { state: 'ok', at: Date.now(), error: null };
+      if (!o.vault.settings.sync) this.startSync();
+    } catch (e) {
+      if (this.open !== o) return;
+      // Une rotation est en cours : la passe suivante s'en chargera.
+      if (e instanceof KeyguardError && e.code === 'rotation_running') { this.queueSync(3000); return; }
+      this.sync = { state: 'error', at: this.sync.at, error: errorText(e) };
+    }
+    this.bump();
+  }
+  async enableSync(rawUrl: string, registrationKey: string) {
+    const url = syncOrigin(rawUrl);
+    if (!url) throw new KeyguardError('sync_unreachable');
+    if (!(await requestOrigin(url))) throw new KeyguardError('sync_refused');
+    const { vault } = this.open!;
+    const cfg = { url, token: newSyncToken() };
+    await httpTransport(cfg, vault.header.vaultId).create(await remoteHeader(vault), registrationKey.trim());
+    await this.storage.writeSync({ cursor: 0, headerSeq: 0, headerTag: '', records: {} });
+    await vault.mutate(tx => { const s = tx.get('settings', 'settings'); s.sync = cfg; tx.put('settings', s); tx.event('sync_enabled'); });
+    this.startSync();
+    await this.runSync();
+  }
+  /** Efface la copie du serveur ; chaque appareil garde la sienne. */
+  async disableSync() {
+    const { vault } = this.open!;
+    // Déjà effacé depuis un autre appareil : il reste à l'oublier ici.
+    await httpTransport(vault.settings.sync!, vault.header.vaultId).destroy().catch(e => { if (!(e instanceof KeyguardError && e.code === 'sync_refused')) throw e; });
+    await vault.mutate(tx => { const s = tx.get('settings', 'settings'); s.sync = null; tx.put('settings', s); tx.event('sync_disabled'); });
+    this.startSync();
+    this.bump();
+  }
+  pairingCode() { const { vault } = this.open!; return pairingCode(vault.settings.sync!, vault.header.vaultId); }
+  async pairDevice(code: string) { await pair(this.real, code); await this.toEntry(); }
 
   /** L'écran se ferme tout de suite ; la clé est oubliée dès que les rotations en vol ont livré leur issue. */
   async lock(detail: 'user' | 'auto') {
     const o = this.open;
     if (!o) return;
     this.open = null;
+    clearTimeout(this.syncTimer);
+    const syncer = this.syncer;
+    this.syncer = null;
     this.healthCache = null;
+    forgetStrengths();
     this.toasts = [];
     this.phase = 'locked';
     this.hasPasskey = !!o.vault.header.wraps.passkey;
@@ -208,6 +288,8 @@ class Session {
     this.closing = (async () => {
       await o.engine.stop();
       await o.vault.mutate(tx => tx.event('lock', { detail })).catch(() => undefined);
+      // Dernier envoi, borné : un serveur lent ne doit pas retarder l'oubli de la clé.
+      if (syncer) await Promise.race([syncer.run().catch(() => undefined), new Promise(ok => setTimeout(ok, 3000))]);
       await o.vault.lock();
       this.dropTab();
     })();

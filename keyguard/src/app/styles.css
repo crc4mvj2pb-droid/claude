@@ -303,6 +303,10 @@ summary > svg:last-child { transition: transform .2s; color: var(--muted); } [op
 .set-row b { font-weight: 500; } .set-row p { font-size: 13px; color: var(--muted); max-width: 52ch; }
 .set-row > :last-child:not(:first-child) { flex: none; }
 .set details { padding: 14px 0; } .set details summary { color: var(--link); } .set details .controls { color: var(--ink); font-size: 15px; }
+textarea.code { font-size: 13px !important; line-height: 1.5; overflow-wrap: anywhere; }
+.popup { width: 340px; padding: 14px; display: grid; gap: 12px; }
+.popup header { display: flex; align-items: center; justify-content: space-between; }
+.popup .rows small { display: block; }
 .qr { width: 190px; border-radius: 12px; justify-self: center; }
 
 /* Entrée */
@@ -315,7 +319,10 @@ summary > svg:last-child { transition: transform .2s; color: var(--muted); } [op
 .promises { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; padding-block: 24px; border-block: 1px solid var(--line); }
 .promises svg { color: var(--link); } .promises h3 { margin: 8px 0 2px; font-size: 16px; } .promises p { color: var(--muted); }
 .link-file { display: inline-flex; align-items: center; gap: 8px; justify-self: start; min-height: 40px; color: var(--link); cursor: pointer; position: relative; }
-.link-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.links { gap: 4px 20px; margin-left: -8px; }
+.file-btn { position: relative; justify-self: start; overflow: hidden; }
+.file-btn:focus-within { outline: 2px solid var(--link); outline-offset: 2px; }
+:is(.link-file, .file-btn) input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .link-file:focus-within { outline: 2px solid var(--link); outline-offset: 2px; border-radius: 6px; }
 .recovery { display: grid; grid-template-columns: repeat(4, auto); gap: 12px; padding: 22px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-size: 20px; text-align: center; letter-spacing: .04em; }
 .otp { font-size: 24px !important; letter-spacing: .24em; }
