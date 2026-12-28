@@ -334,6 +334,10 @@ textarea.code { font-size: 13px !important; line-height: 1.5; overflow-wrap: any
 .popup { width: 340px; padding: 14px; display: grid; gap: 12px; }
 .popup header { display: flex; align-items: center; justify-content: space-between; }
 .popup .rows small { display: block; }
+.popup .rows li { flex-wrap: wrap; }
+.plain-steps.dots { list-style: disc; }
+.popup .change .btn { flex: 1; font-size: 13px; padding-inline: 8px; white-space: nowrap; }
+.popup .change { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; padding: 0 0 10px; }
 .qr { width: 190px; border-radius: 12px; justify-self: center; }
 
 /* Entrée */

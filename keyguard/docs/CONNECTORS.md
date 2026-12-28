@@ -20,14 +20,20 @@ export const acme: AutomaticConnector = {
 };
 ```
 
-Enregistrez-le dans `ConnectorRegistry` (`src/app/session.ts`) et donnez son `id` au `connectorId` du compte.
+Ajoutez-le à `src/core/rotation/connectors/index.ts` et donnez son `id` au `connectorId` du compte.
 
 Règles : respecter `ctx.signal`, ne rien journaliser, révoquer la session ouverte par `verify`, tester les cas « réponse perdue » (voir `tests/rotation.test.ts`).
 
 Dans une page web, CORS empêche d'appeler la plupart des API : les connecteurs réels fonctionnent dans l'extension.
 
-## Exemple réel : Nextcloud
+Si le service donne parfois la même réponse à un BON et à un mauvais mot de passe, déclarez `refusalIsProof: false`. Grafana le fait : après cinq erreurs, le bon mot de passe reçoit un 401 identique pendant cinq minutes.
+
+## Exemples réels
+
+Matrix et Grafana (`matrix.ts`, `grafana.ts`) : les réponses relevées sont en tête de chaque fichier. Matrix limite fortement les connexions (429) : l'issue est alors incertaine, et *Vérifier maintenant* la règle plus tard. Seuls les serveurs Matrix à connexion par mot de passe conviennent, pas ceux passés à une connexion par navigateur.
+
+### Nextcloud
 
 `src/core/rotation/connectors/nextcloud.ts`. Les réponses ont été relevées sur un vrai serveur avant d'écrire le code, et cela a compté : avec la 2FA, le bon mot de passe reçoit un 401 comme un mauvais, seul le message change ; après plusieurs erreurs, les réponses tardent 25 s puis deviennent des 429. Traiter ces cas comme « mot de passe refusé » aurait produit de fausses conclusions.
 
-Pour rejouer le test : une instance jetable, puis `KEYGUARD_E2E_HOSTS="http://127.0.0.1/*" npm run build:extension` et `NEXTCLOUD_URL=… NEXTCLOUD_USER=… NEXTCLOUD_PASSWORD=… npm run e2e:extension`. Reconstruisez ensuite l'extension sans cette variable.
+Pour rejouer le test : une instance jetable, puis `KEYGUARD_E2E_HOSTS="http://127.0.0.1/*" npm run build:extension` et `NEXTCLOUD_URL=… NEXTCLOUD_USER=… NEXTCLOUD_PASSWORD=… npm run e2e:extension` (de même avec `MATRIX_` et `GRAFANA_`). Reconstruisez ensuite l'extension sans cette variable.

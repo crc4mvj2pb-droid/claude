@@ -1,6 +1,6 @@
 import { ArrowLeft, Copy, ExternalLink, FileUp, PlugZap, History, KeyRound, Pencil, Plus, RefreshCw, Search, Star, Trash2, Undo2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { nextcloudBase } from '../../core/rotation/connectors/nextcloud';
+import { REAL_CONNECTORS, realConnector } from '../../core/rotation/connectors';
 import { isExtension, requestOrigin } from '../../platform/web/extension';
 import { ImportDialog } from '../ui/import';
 import { generatePassword } from '../../core/generator';
@@ -79,7 +79,7 @@ function Detail({ a, issues, onEdit }: { a: Account; issues: Issue[]; onEdit: ()
     if (r) session.toast(r === 'valid' ? 'good' : 'warn', r === 'valid' ? `${a.name} : connexion réussie avec ce mot de passe.` : r === 'invalid' ? `${a.name} refuse ce mot de passe.` : `${a.name} n’a pas donné de réponse claire. S’il utilise la 2FA, seule la procédure sur son site fonctionne.`);
   };
   const open = isUnresolved(a), running = a.rotation.state === 'in_progress';
-  const c = registry.for(a);
+  const c = registry.for(a), real = realConnector(a.connectorId);
   const ops = vault.list('operations').filter(o => o.accountId === a.id).sort((x, y) => y.startedAt - x.startedAt).slice(0, 5);
 
   return (
@@ -115,7 +115,7 @@ function Detail({ a, issues, onEdit }: { a: Account; issues: Issue[]; onEdit: ()
       {h && !a.deletedAt && <ExposurePanel h={h} />}
 
       {!a.deletedAt && <section><h3>Rotation</h3>
-        <p className="muted">{a.connectorId === 'nextcloud' && c.mode === 'guided' ? 'Compte Nextcloud : la rotation automatique fonctionne dans l’extension KEYGUARD. Ici, procédure guidée.' : c.mode === 'guided' ? 'Procédure guidée : KEYGUARD prépare le mot de passe, vous le changez sur le site.' : c.simulated ? 'Automatique, simulée avec un service fictif.' : `Automatique, par l’API officielle de ${c.label}.`}</p>
+        <p className="muted">{real && c.mode === 'guided' ? `Compte ${real.label} : la rotation automatique fonctionne dans l’extension KEYGUARD. Ici, procédure guidée.` : c.mode === 'guided' ? 'Procédure guidée : KEYGUARD prépare le mot de passe, vous le changez sur le site.' : c.simulated ? 'Automatique, simulée avec un service fictif.' : `Automatique, par l’API officielle de ${c.label}.`}</p>
         <ScheduleControl account={a} />
         {!open && <Button onClick={() => nav.rotate(a.id)}><RefreshCw size={16} />Renouveler maintenant</Button>}
         {!open && c.mode === 'automatic' && !c.simulated && <Button busy={testing} onClick={() => void test()}><PlugZap size={16} />Tester la connexion</Button>}
@@ -146,14 +146,14 @@ function Editor({ account, initial, onClose }: { account: Account | null; initia
   const set = (p: Partial<AccountInput>) => setF(x => ({ ...x, ...p }));
   const url = normalizeUrl(f.url);
   const blocked = !!account && isUnresolved(account);
-  const nextcloud = f.connectorId === 'nextcloud';
-  const unsafe = nextcloud && !!url && !nextcloudBase(url);
+  const real = realConnector(f.connectorId);
+  const unsafe = !!real && !!url && !real.base(url);
   const changed = !!account && f.password !== account.current.value;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (url === null || unsafe) return;
     setBusy(true);
-    if (nextcloud && isExtension && !(await requestOrigin(url))) {
+    if (real && isExtension && !(await requestOrigin(url))) {
       setBusy(false);
       session.toast('warn', 'Sans accès à cette adresse, KEYGUARD ne peut pas changer le mot de passe tout seul.');
       return;
@@ -178,10 +178,10 @@ function Editor({ account, initial, onClose }: { account: Account | null; initia
           <div className="row between wrap"><StrengthMeter password={f.password} inputs={[f.name, f.username]} />
             <Button kind="ghost" disabled={blocked} onClick={() => set({ password: generatePassword(vault.settings.rotation.generator) })}><RefreshCw size={15} />Générer</Button></div>
           <Field label="Catégorie">{id => <select id={id} value={f.category} onChange={e => set({ category: e.target.value as Category })}>{Object.entries(CATEGORIES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}</Field>
-          {!session.demo && (isExtension || nextcloud) && <Field label="Rotation" error={unsafe ? 'Nextcloud exige une adresse https://.' : null} hint={nextcloud ? (isExtension ? 'KEYGUARD change le mot de passe par l’API officielle de votre instance, puis se connecte pour vérifier. Indiquez l’adresse de l’instance.' : 'Automatique dans l’extension KEYGUARD seulement. Ici, la procédure reste guidée.') : 'Convient à tous les sites.'}>{id => <select id={id} disabled={blocked} value={f.connectorId} onChange={e => set({ connectorId: e.target.value })}><option value="manual">Guidée</option><option value="nextcloud">Automatique : Nextcloud</option></select>}</Field>}
+          {!session.demo && (isExtension || real) && <Field label="Rotation" error={unsafe ? 'Il faut une adresse https://.' : null} hint={real ? (isExtension ? `KEYGUARD change le mot de passe par l’API officielle, puis se connecte pour vérifier. ${real.hint}` : 'Automatique dans l’extension KEYGUARD seulement. Ici, la procédure reste guidée.') : 'Convient à tous les sites.'}>{id => <select id={id} disabled={blocked} value={f.connectorId} onChange={e => set({ connectorId: e.target.value })}><option value="manual">Guidée</option>{REAL_CONNECTORS.map(x => <option key={x.id} value={x.id}>Automatique : {x.label}</option>)}</select>}</Field>}
           <Field label="Notes (chiffrées aussi)">{id => <textarea id={id} rows={3} value={f.notes} onChange={e => set({ notes: e.target.value })} />}</Field>
         </div>
-        <footer><Button onClick={onClose}>Annuler</Button><Button kind="primary" type="submit" busy={busy} disabled={!f.name.trim() || !f.password || url === null || unsafe || (nextcloud && !url)}>{account ? 'Enregistrer' : 'Ajouter au coffre'}</Button></footer>
+        <footer><Button onClick={onClose}>Annuler</Button><Button kind="primary" type="submit" busy={busy} disabled={!f.name.trim() || !f.password || url === null || unsafe || (!!real && !url)}>{account ? 'Enregistrer' : 'Ajouter au coffre'}</Button></footer>
       </form>
     </Modal>
   );

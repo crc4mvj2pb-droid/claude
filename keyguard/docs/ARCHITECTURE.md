@@ -60,6 +60,8 @@ Fusion d'un compte (`sync/merge.ts`) :
 
 `tests/sync.test.ts` enchaîne au hasard rotations, pannes, mensonges du service, éditions et synchronisations sur trois appareils, puis vérifie que le mot de passe qui ouvre vraiment le compte est connu de tous. `KEYGUARD_SEEDS=60` augmente le nombre de tirages.
 
+Changement de clé (`sync/rekey.ts`) : 1. la nouvelle clé est gardée, scellée par l'ancienne, avant tout envoi ; 2. le serveur remplace jeton, en-tête et enregistrements en une écriture, seulement si rien n'a bougé ; 3. réponse perdue : on demande au serveur quel jeton il reconnaît ; 4. l'appareil bascule en une écriture atomique. `tests/rekey.test.ts` coupe à chaque étape.
+
 Avant une rotation programmée, l'appareil se synchronise ; si le serveur est injoignable, elle est reportée. Une rotation manuelle reste possible.
 
 ## Extension

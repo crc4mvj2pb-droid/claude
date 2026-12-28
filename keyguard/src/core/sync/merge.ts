@@ -27,6 +27,11 @@ const supersedes = (x: Account, y: Account) => {
     && [y.current, ...(y.candidate ? [y.candidate] : []), ...y.quarantine].every(s => s.id === x.current.id || (s.createdAt <= proof && (s.verifiedAt ?? 0) <= proof));
 };
 
+/** x est parti du mot de passe de y et l'a remplacé ; y n'a rien prouvé ni essayé depuis. Un seul appareil a donc changé le mot de passe. */
+const descends = (x: Account, y: Account) => x.rotation.state === 'idle' && y.rotation.state === 'idle'
+  && !y.candidate && !y.quarantine.length && x.history.some(s => s.id === y.current.id) && !y.history.some(s => s.id === x.current.id)
+  && (y.current.verifiedAt ?? 0) <= x.current.createdAt;
+
 /** Les deux appareils ont modifié ce compte. `newer` ne départage que les champs sans risque (nom, notes, fréquence…). */
 export function reconcile(newer: Account, older: Account): Account {
   const both = [newer, older] as const;
@@ -41,7 +46,7 @@ export function reconcile(newer: Account, older: Account): Account {
   });
 
   for (const [x, y] of [both, [older, newer] as const]) {
-    if (supersedes(x, y)) { const m = merge(x, y); return withHistory(m, missing(secretsOf(y), m)); }
+    if (supersedes(x, y) || descends(x, y)) { const m = merge(x, y); return withHistory(m, missing(secretsOf(y), m)); }
   }
   if (newer.current.id === older.current.id) {
     // Même identifiant principal : on garde l'état non résolu s'il existe, et l'union des candidats.

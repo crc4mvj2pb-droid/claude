@@ -11,6 +11,7 @@ Prototype **non audité**.
 - **Réseau (web)** : `api.pwnedpasswords.com` (5 caractères de SHA-1), `haveibeenpwned.com` (catalogue public, sans paramètre), à la demande ou selon le rythme choisi, et le serveur qui livre la page, si la synchronisation est active. La CSP bloque le reste.
 - **Réseau (extension)** : en plus, les adresses que vous autorisez une à une. HTTPS exigé, redirections refusées pour que le mot de passe ne parte pas ailleurs.
 - **Synchronisation** : jeton aléatoire de 256 bits, dont le serveur ne garde que l'empreinte. En-tête scellé par la clé de coffre : un serveur malveillant ne peut pas en imposer un faux à un appareil déjà relié. Un serveur qui recule est détecté.
+- **Appareil perdu** : nouvelle clé de coffre, tout est rechiffré et le jeton du serveur change, en une seule écriture de chaque côté. La clé en attente est gardée scellée jusqu'à ce que le serveur dise laquelle il a retenue. Nouveau code de récupération.
 - **Remplissage** : au clic, hôte exact, adresse revérifiée dans la page au moment de remplir. Ni sous-domaine, ni domaine ressemblant.
 - **Adresses e-mail** : vérifiées seulement après accord. Si l'abonnement HIBP le permet, 6 caractères de SHA-1 partent ; sinon l'adresse complète. Clé d'API chiffrée dans le coffre (extension) ou gardée par le serveur (web), jamais envoyée au navigateur.
 - **Aucun secret dans le code** : ceux de la démo sont tirés au lancement.
@@ -24,14 +25,16 @@ Prototype **non audité**.
 - **Serveur de synchronisation** : il voit le nombre, la taille et les dates des changements, et votre adresse IP. Il peut refuser de servir ou cacher des mises à jour récentes. Pas de limite de débit intégrée : à confier au proxy.
 - **Relais des adresses** : avec `KEYGUARD_HIBP_KEY`, ce serveur voit passer les adresses vérifiées, ou leur préfixe d'empreinte. Il ne les note pas, mais c'est une exception à « il ne reçoit rien de lisible ».
 - **Surveillance des fuites** : une seule source, limitée aux fuites publiques. « Safe » veut dire « rien trouvé », pas « sûr ». Les fuites sensibles et les adresses retirées à la demande de leur propriétaire ne sont pas visibles. HIBP voit l'adresse IP et l'heure des requêtes.
-- **Code d'appairage** : il permet de lire la copie chiffrée et de l'effacer du serveur. Il n'existe pas encore de révocation par appareil : pour exclure un appareil perdu, arrêtez puis réactivez la synchronisation, et changez les mots de passe qu'il contenait.
+- **Code d'appairage** : il permet de lire la copie chiffrée et de l'effacer du serveur. Qui le détient peut aussi remplacer cette copie : les appareils reliés gardent alors la leur, mais ne se synchronisent plus.
+- **Appareil exclu** : il garde la copie chiffrée qu'il avait. Si elle a pu être ouverte, seuls de nouveaux mots de passe protègent les comptes. Les anciennes sauvegardes s'ouvrent toujours avec l'ancien code. L'exclusion vise tous les autres appareils : ceux que l'on garde sont à relier.
+- **Formulaire de changement** : reconnu d'après ses champs. KEYGUARD ne valide jamais et ne sait pas si le site a accepté : la confirmation reste humaine.
 - **Page déjà compromise** : un identifiant rempli dans une page piégée est lisible par elle.
 - **Import CSV** : le fichier exporté est en clair, KEYGUARD ne peut pas l'effacer.
 - **Retour en arrière** : remplacer toute la base par une ancienne copie n'est pas détecté.
-- **Changer le mot de passe maître** ne change pas la clé de coffre : une ancienne sauvegarde s'ouvre toujours avec l'ancien.
+- **Changer le mot de passe maître** ne change pas la clé de coffre : une ancienne sauvegarde s'ouvre toujours avec l'ancien. *Exclure un appareil* la change.
 - **Presse-papiers** : effacement au mieux, un historique système peut garder la valeur.
 - **Navigateur** : effacer les données du site détruit le coffre. Exportez une sauvegarde.
-- **Appareils** : la liste est informative ; retirer un appareil ne révoque rien.
+- **Appareils** : la liste est informative ; « Retirer de la liste » ne révoque rien, « Exclure » si.
 - **Confirmation humaine** : en mode guidé, KEYGUARD croit l'utilisateur, et l'affiche comme tel.
 
 ## Avant une mise en production

@@ -8,7 +8,7 @@ import { DemoServiceHub } from '../core/demo/services';
 import { KeyguardError } from '../core/errors';
 import { generatePassword, PRESETS } from '../core/generator';
 import { ConnectorRegistry, manualConnector } from '../core/rotation/connector';
-import { nextcloudConnector } from '../core/rotation/connectors/nextcloud';
+import { REAL_CONNECTORS } from '../core/rotation/connectors';
 import { RotationEngine } from '../core/rotation/engine';
 import { Scheduler } from '../core/rotation/scheduler';
 import { analyzeVault, forgetStrengths, type VaultHealth } from '../core/security/analysis';
@@ -16,8 +16,9 @@ import { directGateway, emailSource, HibpCatalog, HibpPasswords, validApiKey, ty
 import { BreachMonitor, monitorState, type Progress } from '../core/security/monitor';
 import { loadStrength } from '../core/security/strength';
 import { newSyncToken, pair, pairingCode, remoteHeader, SyncEngine } from '../core/sync/engine';
+import { rejoin, rekey, settle } from '../core/sync/rekey';
 import { httpTransport, relayGateway, syncOrigin } from '../core/sync/transport';
-import type { AppNotification, Settings } from '../core/types';
+import type { Account, AppNotification, Settings } from '../core/types';
 import { AccountService } from '../core/vault/accounts';
 import { assertAllowed, recordFailure } from '../core/vault/attempts';
 import { exportBackup, importBackup } from '../core/vault/backup';
@@ -38,12 +39,17 @@ export interface Open {
   vault: Vault; engine: RotationEngine; accounts: AccountService; registry: ConnectorRegistry; scheduler: Scheduler;
 }
 
+/** Un nouveau mot de passe est prêt et c'est à l'utilisateur de le poser sur le site. */
+const awaiting = (a: Account) => a.candidate !== null && a.rotation.state === 'requires_action' && a.rotation.reason === 'manual_change_required';
+
 class Session {
   phase: Phase = 'loading';
   demo = false;
   toasts: Toast[] = [];
   /** Affiché une seule fois après création, puis oublié. */
   recoveryCode: string | null = null;
+  /** Après un changement de clé : affiché une seule fois, puis oublié. */
+  newRecoveryCode: string | null = null;
   hasVault = false;
   hasPasskey = false;
   blockedUntil = 0;
@@ -69,6 +75,7 @@ class Session {
 
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
   snapshot = () => this.version;
+  refresh = () => this.bump();
   private bump = () => { this.version++; for (const l of this.listeners) l(); };
 
   get storage(): StoragePort { return this.demoState?.storage ?? this.real; }
@@ -91,8 +98,9 @@ class Session {
     onAsk(m => {
       if (this.phase !== 'open' || !this.open || this.demo) return undefined; // verrouillé : pas de réponse
       const match = this.open.vault.list('accounts').filter(a => !a.deletedAt && siteOf(a.url) === m.host);
-      if (m.type === 'kg:find') return { items: match.map(a => ({ id: a.id, name: a.name, username: a.username, pending: a.rotation.state !== 'idle' })) };
+      if (m.type === 'kg:find') return { items: match.map(a => ({ id: a.id, name: a.name, username: a.username, pending: a.rotation.state !== 'idle', change: awaiting(a) })) };
       const a = match.find(x => x.id === m.id);
+      if (m.type === 'kg:change') return a && awaiting(a) ? { username: a.username, current: a.current.value, next: a.candidate!.value } : undefined;
       return a ? { username: a.username, password: a.current.value } : undefined;
     });
     try { await loadStrength(); } catch { /* l'écran suivant signalera l'erreur au premier usage */ }
@@ -184,8 +192,8 @@ class Session {
     this.pending = null;
     const registry = new ConnectorRegistry().register(manualConnector);
     if (this.demoState) registry.register(this.demoState.hub.connector());
-    // Une page web ordinaire est bloquée par CORS : seul l'extension peut parler à une instance Nextcloud.
-    if (isExtension && !this.demoState) registry.register(nextcloudConnector());
+    // Une page web ordinaire est bloquée par CORS : seule l'extension peut parler directement à ces services.
+    if (isExtension && !this.demoState) for (const c of REAL_CONNECTORS) registry.register(c.make());
     const engine = new RotationEngine(vault, registry, { deviceId: this.deviceId });
     const accounts = new AccountService(vault);
     const scheduler = new Scheduler(vault, engine, async () => {
@@ -237,6 +245,8 @@ class Session {
     const s = this.syncer, o = this.open;
     if (!s || !o) return;
     try {
+      const code = await settle(o.vault, this.storage);
+      if (code) { await this.rekeyed(code); return; }
       await s.run();
       await o.engine.recoverInterrupted();
       this.sync = { state: 'ok', at: Date.now(), error: null };
@@ -270,6 +280,38 @@ class Session {
     this.startSync();
     this.bump();
   }
+  /** Change la clé du coffre. La synchronisation ordinaire est suspendue pendant l'opération. */
+  async rekey(password: string) {
+    const { vault } = this.open!;
+    clearTimeout(this.syncTimer);
+    const busy = this.syncer;
+    this.syncer = null;
+    try {
+      await busy?.run();
+      await this.rekeyed(await rekey(vault, this.storage, password));
+    } catch (e) { this.startSync(); this.queueSync(500); throw e; }
+  }
+  private async rekeyed(code: string) {
+    const o = this.open;
+    if (!o) return;
+    this.newRecoveryCode = code;
+    this.hasPasskey = false;
+    await o.vault.mutate(tx => {
+      for (const d of o.vault.list('devices')) if (d.id !== this.deviceId) tx.delete('devices', d.id);
+      tx.event('vault_rekeyed');
+    });
+    this.startSync();
+    await this.runSync();
+  }
+  async rejoin(code: string, method: UnlockMethod) {
+    const o = this.open!;
+    clearTimeout(this.syncTimer);
+    this.syncer = null;
+    try { await rejoin(o.vault, code, method); this.hasPasskey = false; } finally { this.startSync(); }
+    await o.vault.mutate(tx => tx.put('devices', { id: this.deviceId, label: deviceLabel(), firstSeen: Date.now(), lastSeen: Date.now() }));
+    await this.runSync();
+    if (this.sync.error) throw new KeyguardError('sync_unreachable');
+  }
   pairingCode() { const { vault } = this.open!; return pairingCode(vault.settings.sync!, vault.header.vaultId); }
   async pairDevice(code: string) { await pair(this.real, code); await this.toEntry(); }
 
@@ -287,6 +329,7 @@ class Session {
     this.healthCache = null;
     forgetStrengths();
     this.toasts = [];
+    this.newRecoveryCode = null;
     this.phase = 'locked';
     this.hasPasskey = !!o.vault.header.wraps.passkey;
     this.bump();

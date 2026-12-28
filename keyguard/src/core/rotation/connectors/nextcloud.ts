@@ -9,15 +9,16 @@
 import { toB64, utf8 } from '../../crypto/bytes';
 import type { AutomaticConnector, ChangeResult, ConnectorContext } from '../connector';
 
-/** Racine de l'instance, y compris en sous-dossier. null si l'adresse exposerait le mot de passe en clair. */
-export function nextcloudBase(url: string): string | null {
+/** Adresse sans paramètres. null si l'adresse exposerait le mot de passe en clair. */
+export function safeBase(url: string): string | null {
   try {
     const u = new URL(url);
     const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
     if (u.protocol !== 'https:' && !(local && u.protocol === 'http:')) return null;
-    return u.origin + u.pathname.replace(/\/(index\.php|login|apps|settings|s)(\/.*)?$/, '').replace(/\/+$/, '');
+    return u.origin + u.pathname.replace(/\/+$/, '');
   } catch { return null; }
 }
+export const nextcloudBase = (url: string) => safeBase(url)?.replace(/\/(index\.php|login|apps|settings|s)(\/.*)?$/, '') ?? null;
 
 type Probe = { state: 'valid'; id: string } | { state: 'invalid' | 'mfa' | 'unknown' };
 

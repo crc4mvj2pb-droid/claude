@@ -25,6 +25,8 @@ interface ConnectorBase { readonly id: string; readonly label: string; readonly 
 
 export interface AutomaticConnector extends ConnectorBase {
   readonly mode: 'automatic';
+  /** false : ce service refuse parfois un BON mot de passe avec la même réponse (blocage temporaire). */
+  readonly refusalIsProof?: boolean;
   changePassword(ctx: ConnectorContext, current: string, next: string): Promise<ChangeResult>;
   /** Doit s'appuyer sur une authentification réelle, distincte de la demande de changement. */
   verify(ctx: ConnectorContext, password: string): Promise<VerifyResult>;

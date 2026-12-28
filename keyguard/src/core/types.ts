@@ -132,7 +132,7 @@ export interface Operation {
 
 export type EventType =
   | 'vault_created' | 'unlock' | 'unlock_failed' | 'lock'
-  | 'accounts_imported' | 'sync_enabled' | 'sync_disabled' | 'account_added' | 'account_updated' | 'account_trashed' | 'account_restored' | 'account_purged'
+  | 'accounts_imported' | 'sync_enabled' | 'vault_rekeyed' | 'sync_disabled' | 'account_added' | 'account_updated' | 'account_trashed' | 'account_restored' | 'account_purged'
   | 'rotation_queued' | 'password_changed' | 'history_cleared'
   | 'master_changed' | 'recovery_renewed' | 'passkey_enabled' | 'passkey_disabled'
   | 'totp_enabled' | 'totp_disabled' | 'backup_exported';

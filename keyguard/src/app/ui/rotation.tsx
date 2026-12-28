@@ -3,6 +3,7 @@ import { Check, CircleHelp, ExternalLink, FlaskConical, LoaderCircle, Minus, Ref
 import { useState } from 'react';
 import type { Behavior } from '../../core/demo/services';
 import type { Account, Operation, Secret } from '../../core/types';
+import { isExtension, siteOf } from '../../platform/web/extension';
 import { BEHAVIORS, dateTime, REASONS, STEPS } from '../messages';
 import { session, useOpen } from '../session';
 import { Button, Confirm, Field, Modal, Note, PasswordInput, SecretValue, StatusBadge } from './kit';
@@ -79,6 +80,7 @@ export function ResolvePanel({ account: a }: { account: Account }) {
           </section>
         ))}
       </div>
+      {isExtension && c.mode === 'guided' && a.rotation.reason === 'manual_change_required' && siteOf(a.url) && <p className="muted">Sur la page de changement du site, cliquez sur l’icône KEYGUARD puis « Remplir le changement ». Vous validez vous-même.</p>}
       <div className="row wrap">
         {c.mode === 'automatic' && <Button kind="primary" busy={busy} onClick={() => void recheck()}><RefreshCw size={16} />Vérifier maintenant</Button>}
         {c.mode === 'guided' && site && <a className="btn primary" href={site} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />Changer sur le site</a>}

@@ -6,7 +6,7 @@ import { PRESETS } from '../generator';
 import type { Account, AuditEvent, CollectionName, Collections, EventType, Settings } from '../types';
 import { follow, reconcile } from '../sync/merge';
 import { assertNoCredentialLoss, isUnresolved } from './guard';
-import type { StoragePort, StoredRecord } from './storage';
+import type { StoragePort, StoredRecord, SyncState } from './storage';
 
 type State = { [K in CollectionName]: Map<string, Collections[K]> };
 const emptyState = (): State => ({
@@ -213,6 +213,51 @@ export class Vault {
   }
   /** Mot de passe maître ou code changé sur un autre appareil. La passkey locale est conservée. */
   adoptHeader(h: VaultHeader) { return this.mutate(() => undefined, { ...h, wraps: { ...h.wraps, passkey: this.header_.wraps.passkey } }); }
+
+  // --- Changement de clé (voir sync/rekey.ts) ------------------------------------------------------
+  sealSecret(v: unknown, context: string) { return sealJson(this.need(), v, context); }
+  openSecret<T>(s: Sealed, context: string) { return openJson<T>(this.need(), s, context); }
+
+  /** Tout le coffre, rechiffré avec une autre clé. N'écrit rien. `ahead` : versions destinées au serveur. */
+  private async seal(header: VaultHeader, key: CryptoKey, sync: Settings['sync'], ahead: 0 | 1): Promise<StoredRecord[]> {
+    const out: Promise<StoredRecord>[] = [];
+    for (const [collection, map] of Object.entries(this.state) as [CollectionName, Map<string, { id: string }>][]) for (const item of map.values()) {
+      const k = `${collection}/${item.id}`;
+      const value = collection === 'settings' ? { ...item, sync } : item;
+      const meta = { key: k, collection, id: item.id, rev: (this.revs.get(k) ?? 0) + ahead, updatedAt: this.updated.get(k) ?? this.clock() };
+      out.push(sealJson(key, value, `keyguard/v1/record/${header.vaultId}/${collection}/${item.id}/${meta.rev}/${meta.updatedAt}`).then(s => ({ ...meta, ...s })));
+    }
+    return Promise.all(out);
+  }
+  resealed(header: VaultHeader, key: CryptoKey, sync: Settings['sync']) {
+    const run = this.queue.then(async () => { this.need(); return { records: await this.seal(header, key, sync, 1) }; });
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+  /**
+   * Remplace la clé de coffre en une seule écriture : après une coupure, le disque est entièrement sous l'ancienne
+   * ou entièrement sous la nouvelle. Ce qui n'avait pas été envoyé au serveur reste marqué comme à fusionner.
+   */
+  adoptKey(header: VaultHeader, key: CryptoKey, sync: Settings['sync']): Promise<void> {
+    const run = this.queue.then(async () => {
+      this.need();
+      const before = await this.storage.readSync();
+      const put = await this.seal(header, key, sync, 0);
+      const st: SyncState = { cursor: 0, headerSeq: 0, headerTag: '', records: {} };
+      if (sync) for (const r of put) { const known = before.records[r.key]; if (known && known.tag === this.tags.get(r.key)) st.records[r.key] = { seq: 0, tag: r.iv }; }
+      const have = new Set(put.map(r => r.key));
+      await this.storage.write({ header, put, del: (await this.storage.readAll()).map(r => r.key).filter(k => !have.has(k)), sync: st, rekey: null });
+      this.header_ = header;
+      this.key = key;
+      for (const r of put) this.tags.set(r.key, r.iv);
+      const s = this.state.settings.get('settings')!;
+      this.state.settings.set('settings', { ...s, sync });
+      this.version++;
+      for (const l of this.listeners) l();
+    });
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
 
   /** Attend les écritures en cours, puis oublie la clé et toutes les données déchiffrées. */
   async lock(): Promise<void> {

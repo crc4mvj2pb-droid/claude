@@ -4,13 +4,14 @@ import { isExtension } from '../../platform/web/extension';
 import { ago, errorText } from '../messages';
 import { Row } from '../pages/Settings';
 import { session, useOpen, useSession } from '../session';
+import { RejoinDialog, RekeyDialog } from './rekey';
 import { Button, Confirm, Field, Modal, Note, useNow } from './kit';
 
 export function SyncRows({ demo }: { demo: boolean }) {
   const s = useSession();
   const { vault } = useOpen();
   const now = useNow(15_000);
-  const [dialog, setDialog] = useState<'on' | 'off' | 'pair' | null>(null);
+  const [dialog, setDialog] = useState<'on' | 'off' | 'pair' | 'rekey' | 'rejoin' | null>(null);
   const cfg = vault.settings.sync;
   const status = s.sync.state === 'error' ? s.sync.error : s.sync.at ? `À jour ${ago(s.sync.at, now)}` : 'En cours…';
   return (
@@ -19,9 +20,13 @@ export function SyncRows({ demo }: { demo: boolean }) {
         : <>
           <Row title="Synchronisation" hint={`${new URL(cfg.url).host}. ${status}`}><Button onClick={() => void s.runSync()}><RefreshCw size={16} />Synchroniser</Button></Row>
           <Row title="Ajouter un appareil" hint="Affiche un code à coller sur l’autre appareil."><Button onClick={() => setDialog('pair')}>Afficher le code</Button></Row>
+          <Row title="Relier de nouveau" hint="À faire ici si la clé du coffre a été changée depuis un autre appareil."><Button onClick={() => setDialog('rejoin')}>Relier</Button></Row>
+          <Row title="Appareil perdu ou volé" hint="Change la clé du coffre : tous les autres appareils sont exclus, puis vous reliez ceux que vous gardez."><Button onClick={() => setDialog('rekey')}>Exclure</Button></Row>
           <Row title="Arrêter la synchronisation" hint="Efface la copie du serveur. Chaque appareil garde la sienne."><Button onClick={() => setDialog('off')}>Arrêter</Button></Row>
         </>}
       {dialog === 'on' && <EnableDialog onClose={() => setDialog(null)} />}
+      {dialog === 'rekey' && <RekeyDialog onClose={() => setDialog(null)} />}
+      {dialog === 'rejoin' && <RejoinDialog onClose={() => setDialog(null)} />}
       {dialog === 'off' && <Confirm title="Arrêter la synchronisation ?" action="Arrêter" onClose={() => setDialog(null)} onConfirm={() => s.disableSync()}><p>Le serveur oublie ce coffre. Les changements ne circuleront plus entre vos appareils, qui gardent chacun leur version actuelle.</p></Confirm>}
       {dialog === 'pair' && <Modal title="Code d’appairage" onClose={() => setDialog(null)}>
         <div className="stack"><p>Sur l’autre appareil, choisissez « Relier à un autre appareil » et collez ce code.</p>

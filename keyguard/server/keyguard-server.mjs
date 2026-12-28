@@ -100,6 +100,19 @@ export function createKeyguardServer({ dataDir, registrationKey, webRoot, hibpKe
       // Même réponse pour un coffre absent ou un mauvais jeton.
       if (!v || !timingSafeEqual(Buffer.from(v.token, 'hex'), sha(token))) throw new Http(401);
       if (req.method === 'DELETE' && action === '') { await rm(file(id)); return {}; }
+      if (req.method === 'POST' && action === 'rekey') {
+        const { token: next, header, records } = input;
+        if (!/^.{20,200}$/.test(str(next) ? next : '') || !validHeader(header, id) || !Array.isArray(records) || !records.every(r => r && validKey(r.key) && validRecord(r, r.key))) throw new Http(400);
+        if (input.baseSeq !== v.seq) return { ok: false };
+        const kept = {};
+        // Les suppressions restent marquées, sinon un autre appareil renverrait l'élément supprimé.
+        for (const [key, r] of Object.entries(v.records)) if (r.record === null) kept[key] = r;
+        const w = { ...v, token: sha(next).toString('hex'), header: { seq: ++v.seq, value: header }, records: kept };
+        for (const r of records) kept[r.key] = { seq: ++v.seq, record: r };
+        w.seq = v.seq;
+        await save(id, w);
+        return { ok: true };
+      }
       if (action !== 'changes') throw new Http(404);
       if (req.method === 'GET') {
         const since = Number(url.searchParams.get('since') ?? 0);

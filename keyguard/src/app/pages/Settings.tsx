@@ -99,7 +99,7 @@ export function SettingsPage() {
         <Row title="Sauvegarde chiffrée" hint={onlyReal ?? 'Un fichier illisible sans votre mot de passe maître. Il sert aussi à passer sur un autre appareil. Attention : une sauvegarde ancienne contient d’anciens mots de passe.'}><Button disabled={demo} onClick={() => void makeBackup()}><Download size={16} />Exporter</Button></Row>
         {!demo && <Row title="Effacer ce coffre" hint={st.sync ? 'Supprime les données de cet appareil. Le serveur et les autres appareils gardent les leurs.' : 'Supprime toutes les données de cet appareil.'}><Button kind="danger" onClick={() => setDialog('erase')}>Effacer</Button></Row>}
       </Group>
-      <p className="fine">KEYGUARD 0.3, prototype non audité.</p>
+      <p className="fine">KEYGUARD 0.4, prototype non audité.</p>
 
       {dialog === 'master' && <MasterDialog onClose={() => setDialog(null)} />}
       {dialog === 'recovery' && <RecoveryDialog onClose={() => setDialog(null)} />}
@@ -123,7 +123,7 @@ export function SettingsPage() {
   );
 }
 
-function Prove({ title, action, children, run, onClose, extra = true }: { title: string; action: string; children?: ReactNode; run: (p: UnlockMethod) => Promise<unknown>; onClose: () => void; extra?: boolean }) {
+export function Prove({ title, action, children, run, onClose, extra = true }: { title: string; action: string; children?: ReactNode; run: (p: UnlockMethod) => Promise<unknown>; onClose: () => void; extra?: boolean }) {
   const [pw, setPw] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

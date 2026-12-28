@@ -38,14 +38,14 @@ export async function unlock(p, pw) {
   await p.getByRole('button', { name: 'Déverrouiller' }).click();
   await p.locator('.shell').waitFor();
 }
-export async function addAccount(p, { name, url, username, password, nextcloud }) {
+export async function addAccount(p, { name, url, username, password, connector }) {
   await go(p, 'vault');
   await p.getByRole('button', { name: 'Ajouter', exact: true }).click();
   await p.getByLabel('Nom du service').fill(name);
   await p.getByLabel('Site web').fill(url);
   await p.getByLabel('Nom d’utilisateur ou e-mail').fill(username);
   await p.locator('dialog .pw-input input').fill(password);
-  if (nextcloud) await p.getByLabel('Rotation', { exact: true }).selectOption('nextcloud');
+  if (connector) await p.getByLabel('Rotation', { exact: true }).selectOption(connector);
   await p.getByRole('button', { name: 'Ajouter au coffre' }).click();
   await p.locator('.detail h2', { hasText: name }).waitFor();
 }

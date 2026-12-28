@@ -259,7 +259,7 @@ export class RotationEngine {
         if (r === 'valid') return this.confirm(accountId, { id: s.id }, 'connector');
         unknown ||= r === 'unknown';
       }
-      return unknown ? 'unknown' : 'none';
+      return unknown || c.refusalIsProof === false ? 'unknown' : 'none';
     });
   }
 
@@ -288,7 +288,7 @@ export class RotationEngine {
       if (!a || c?.mode !== 'automatic') throw new KeyguardError('not_found');
       const r = await this.verify(c, a, a.current.value);
       if (r === 'valid') await this.markCurrentVerified(accountId);
-      return r;
+      return r === 'invalid' && c.refusalIsProof === false ? 'unknown' : r;
     });
   }
 

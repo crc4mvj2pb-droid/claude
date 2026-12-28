@@ -11,6 +11,7 @@ import { VaultPage } from './pages/Vault';
 import { nav, useNav, type Page } from './nav';
 import { session, useOpen, useSession } from './session';
 import { Button, Empty, IconButton, Logo, useNow } from './ui/kit';
+import { RekeyDone } from './ui/rekey';
 import { RotationDialog } from './ui/rotation';
 
 const PAGES: { id: Page; label: string; short: string; icon: typeof Lock }[] = [
@@ -68,6 +69,7 @@ function Shell() {
           {page === 'preferences' && <SettingsPage />}
         </main>
       </div>
+      {s.newRecoveryCode && <RekeyDone />}
       {rotating && <RotationDialog key={rotating} accountId={rotating} onClose={() => nav.rotate(null)} />}
     </div>
   );

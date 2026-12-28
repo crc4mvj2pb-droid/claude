@@ -22,8 +22,11 @@ export interface SyncTransport {
   create(header: RemoteHeader, registrationKey: string): Promise<{ seq: number }>;
   pull(since: number): Promise<PullResult>;
   push(req: PushRequest): Promise<PushResult>;
+  /** Remplace la clé d'accès, l'en-tête et tous les enregistrements. false : le serveur a avancé entre-temps. */
+  rekey(req: RekeyRequest): Promise<boolean>;
   destroy(): Promise<void>;
 }
+export interface RekeyRequest { baseSeq: number; token: string; header: RemoteHeader; records: StoredRecord[] }
 
 export interface SyncConfig { url: string; token: string }
 
@@ -45,6 +48,7 @@ export function httpTransport(cfg: SyncConfig, vaultId: string, fetcher: typeof 
     create: (header, key) => call('POST', '', { header }, { 'X-Registration-Key': key }),
     pull: since => call('GET', `/changes?since=${since}`),
     push: req => call('POST', '/changes', req),
+    rekey: async req => (await call<{ ok: boolean }>('POST', '/rekey', req)).ok === true,
     destroy: () => call('DELETE', ''),
   };
 }

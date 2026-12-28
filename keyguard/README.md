@@ -24,12 +24,13 @@ Au premier lancement : **Explorer la démo** (13 comptes fictifs, en mémoire) o
 | Coffre chiffré, mot de passe maître, code de récupération, sauvegarde | Réel |
 | Générateur, analyse de robustesse, détection des réutilisations | Réel, local |
 | Biométrie (WebAuthn PRF), 2FA à l'ouverture (TOTP) | Réel, coffre personnel seulement |
-| Fuites (Have I Been Pwned) | Vraie source, à la demande ; testée avec des réponses simulées, pas encore contre le service en ligne |
 | Moteur de rotation, planificateur, reprise après coupure | Réel |
 | Rotation automatique **Nextcloud** | **Réelle**, dans l'extension : API officielle, vérifiée contre un serveur Nextcloud 31.0.5 |
+| Rotation automatique **Matrix** et **Grafana** | **Réelle**, dans l'extension : vérifiée contre Synapse 1.167.1 et Grafana 11.4.0 |
 | Rotation automatique des comptes de la démo | **Simulée** : services fictifs |
-| Rotation des autres sites | **Guidée** : KEYGUARD prépare, vous changez sur le site, vous confirmez |
+| Rotation des autres sites | **Guidée** : KEYGUARD prépare, vous changez sur le site, vous confirmez. L'extension remplit le formulaire de changement, sans jamais le valider |
 | Synchronisation entre appareils | Réelle, chiffrée de bout en bout, avec votre propre serveur |
+| Exclusion d'un appareil perdu (nouvelle clé de coffre) | Réelle, testée avec coupures réseau, fermeture et panne d'écriture |
 | Extension : remplissage au clic | Réel, testé dans Chromium ; non publiée sur les boutiques |
 | Surveillance des fuites : mots de passe et sites | Réelle, sans clé, par Have I Been Pwned |
 | Surveillance des fuites : adresses e-mail | Réelle, testée avec les adresses de test de HIBP, avec une clé d'API Have I Been Pwned (payante chez eux) |
@@ -51,7 +52,9 @@ Courrielo arrive à échéance deux minutes après l'ouverture : le planificateu
 
 `npm run build:extension`, puis `chrome://extensions` → mode développeur → **Charger l'extension non empaquetée** → `dist-extension`. Ouvrez KEYGUARD depuis son icône et gardez l'onglet déverrouillé : la fenêtre de l'extension propose alors vos identifiants sur les sites enregistrés, au clic seulement.
 
-Rotation réelle : ajoutez un compte avec l'adresse de votre instance, choisissez **Rotation → Automatique : Nextcloud**, puis **Tester la connexion**. Les comptes Nextcloud avec 2FA restent en procédure guidée. Essayez d'abord avec un compte sans importance.
+Rotation réelle : ajoutez un compte avec l'adresse de votre instance, choisissez **Rotation → Automatique**, puis **Tester la connexion**. Pour Matrix, indiquez l'adresse du serveur, pas celle d'Element. Les comptes Nextcloud avec 2FA restent en procédure guidée. Essayez d'abord avec un compte sans importance.
+
+Autres sites : **Renouveler maintenant** prépare le mot de passe. Sur la page de changement du site, cliquez sur l'icône KEYGUARD puis **Remplir le changement**, relisez et validez vous-même. **Tester le nouveau** remplit ensuite la page de connexion. Si KEYGUARD n'est pas sûr du rôle d'un champ, ou si le site limite la longueur, il ne remplit rien et le dit.
 
 ## Synchronisation
 
@@ -61,6 +64,8 @@ KEYGUARD_REGISTRATION_KEY='une longue clé au hasard' KEYGUARD_DATA=/var/lib/key
 ```
 
 Placez un proxy HTTPS devant (Caddy, nginx) et ouvrez KEYGUARD à cette adresse. *Paramètres → Appareils et synchronisation → Activer*, puis collez le code d'appairage sur les autres appareils. Sauvegardez le dossier de données.
+
+Appareil perdu : *Paramètres → Appareil perdu ou volé → Exclure* depuis un appareil gardé, puis *Relier de nouveau* sur les autres. Le serveur doit être en version 0.4 : mettez-le à jour avant les appareils.
 
 ## Surveillance des fuites
 

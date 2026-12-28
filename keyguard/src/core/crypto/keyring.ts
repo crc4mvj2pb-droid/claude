@@ -95,6 +95,7 @@ async function unwrap(header: VaultHeader, method: UnlockMethod): Promise<Bytes>
 }
 
 /** La clé de session n'est pas extractible : le code applicatif ne peut pas en relire les octets. */
+export const importVaultKey = (raw: Bytes) => sessionKey(raw);
 async function sessionKey(raw: Bytes): Promise<CryptoKey> {
   const key = await subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']);
   raw.fill(0);
@@ -102,6 +103,11 @@ async function sessionKey(raw: Bytes): Promise<CryptoKey> {
 }
 
 export async function createKeyring(password: string, vaultId: string, now: number) {
+  const { header, recoveryCode, raw } = await newVaultKey(password, vaultId, now);
+  return { header, recoveryCode, key: await sessionKey(raw) };
+}
+/** `raw` ne sert qu'au changement de clé, le temps de le mener à bien. */
+export async function newVaultKey(password: string, vaultId: string, now: number) {
   const raw = randomBytes(32);
   const kdf: KdfParams = { ...DEFAULT_KDF, salt: toB64(randomBytes(16)) };
   const recoveryCode = newRecoveryCode();
@@ -113,7 +119,7 @@ export async function createKeyring(password: string, vaultId: string, now: numb
       passkey: null,
     },
   };
-  return { header, recoveryCode, key: await sessionKey(raw) };
+  return { header, recoveryCode, raw };
 }
 
 export async function unlockKeyring(header: VaultHeader, method: UnlockMethod): Promise<CryptoKey> {

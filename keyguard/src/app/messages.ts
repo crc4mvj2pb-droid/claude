@@ -103,6 +103,7 @@ export function describeEvent(e: AuditEvent): string {
     case 'rotation_queued': return 'Ajouté à la prochaine rotation';
     case 'accounts_imported': return `${e.detail} comptes importés`;
     case 'sync_enabled': return 'Synchronisation activée';
+    case 'vault_rekeyed': return 'Clé du coffre changée, autres appareils exclus';
     case 'sync_disabled': return 'Synchronisation désactivée';
     case 'account_added': return 'Compte ajouté';
     case 'account_updated': return 'Fiche modifiée';

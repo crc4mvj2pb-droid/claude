@@ -22,7 +22,7 @@ const manifest = (): Plugin => ({
     // Réservé aux tests automatisés, qui ne peuvent pas cliquer sur la demande d'autorisation du navigateur.
     const granted = process.env.KEYGUARD_E2E_HOSTS?.split(',');
     this.emitFile({ type: 'asset', fileName: 'manifest.json', source: JSON.stringify({
-      manifest_version: 3, name: 'KEYGUARD', version: '0.3.0', minimum_chrome_version: '120',
+      manifest_version: 3, name: 'KEYGUARD', version: '0.4.0', minimum_chrome_version: '120',
       description: 'Coffre de mots de passe chiffré, remplissage et rotation automatique vérifiée.',
       action: { default_popup: 'popup.html', default_title: 'KEYGUARD' }, icons: { 48: 'icon-48.png', 128: 'icon-128.png' },
       permissions: ['activeTab', 'scripting'], optional_host_permissions: ['https://*/*', 'http://localhost/*', 'http://127.0.0.1/*'],

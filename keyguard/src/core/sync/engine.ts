@@ -15,7 +15,7 @@ export const emptySync = (): SyncState => ({ cursor: 0, headerSeq: 0, headerTag:
 export const newSyncToken = () => toB64(randomBytes(32));
 
 /** La passkey appartient à un appareil : elle ne voyage pas. */
-const portable = (h: VaultHeader): VaultHeader => ({ ...h, wraps: { ...h.wraps, passkey: null } });
+export const portable = (h: VaultHeader): VaultHeader => ({ ...h, wraps: { ...h.wraps, passkey: null } });
 const headerTag = (h: VaultHeader) => `${h.wraps.master.iv}/${h.wraps.recovery.iv}`;
 export const remoteHeader = async (v: Vault): Promise<RemoteHeader> => ({ value: portable(v.header), sealed: await v.sealHeader(portable(v.header)) });
 
@@ -106,17 +106,21 @@ const PREFIX = 'kgpair1.';
 /** Donne accès aux données CHIFFRÉES seulement ; le mot de passe maître reste demandé sur le nouvel appareil. */
 export const pairingCode = (cfg: SyncConfig, vaultId: string) => PREFIX + toB64(utf8(JSON.stringify([cfg.url, vaultId, cfg.token])));
 
-export async function pair(storage: StoragePort, code: string, makeTransport = httpTransport): Promise<void> {
-  if (await storage.readHeader()) throw new KeyguardError('vault_exists');
-  let url: string | null, id: unknown, token: unknown;
+export function parsePairing(code: string): { cfg: SyncConfig; id: string } {
   try {
     const clean = code.replace(/\s/g, '');
     if (!clean.startsWith(PREFIX)) throw new Error();
     const p = JSON.parse(fromUtf8(fromB64(clean.slice(PREFIX.length)))) as unknown[];
-    url = syncOrigin(String(p[0])); id = p[1]; token = p[2];
+    const url = syncOrigin(String(p[0])), id = p[1], token = p[2];
     if (!url || typeof token !== 'string' || typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id)) throw new Error();
+    return { cfg: { url, token }, id };
   } catch { throw new KeyguardError('invalid_pairing'); }
-  const r = await makeTransport({ url, token }, id).pull(0);
+}
+
+export async function pair(storage: StoragePort, code: string, makeTransport = httpTransport): Promise<void> {
+  if (await storage.readHeader()) throw new KeyguardError('vault_exists');
+  const { cfg, id } = parsePairing(code);
+  const r = await makeTransport(cfg, id).pull(0);
   if (r.header.value.value.vaultId !== id) throw new KeyguardError('invalid_pairing');
   const records = r.changes.filter(c => c.record !== null);
   await storage.write({ header: portable(r.header.value.value), put: records.map(c => c.record!) });
