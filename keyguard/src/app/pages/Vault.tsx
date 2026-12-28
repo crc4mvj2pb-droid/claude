@@ -4,7 +4,7 @@ import { nextcloudBase } from '../../core/rotation/connectors/nextcloud';
 import { isExtension, requestOrigin } from '../../platform/web/extension';
 import { ImportDialog } from '../ui/import';
 import { generatePassword } from '../../core/generator';
-import { activeBreach, type Issue } from '../../core/security/analysis';
+import type { Issue } from '../../core/security/analysis';
 import type { Account, Category } from '../../core/types';
 import { normalizeUrl, TRASH_DAYS, type AccountInput } from '../../core/vault/accounts';
 import { isUnresolved } from '../../core/vault/guard';
@@ -12,6 +12,7 @@ import { ago, CATEGORIES, date, dateTime, ISSUES, relative } from '../messages';
 import { nav, useNav } from '../nav';
 import { session, useOpen, useSession } from '../session';
 import { Avatar, Button, Confirm, Empty, Field, IconButton, LevelBadge, Modal, Note, PasswordInput, SecretValue, StrengthMeter, useNow } from '../ui/kit';
+import { ExposurePanel } from '../ui/exposure';
 import { BehaviorPicker, ResolvePanel, verifiedText } from '../ui/rotation';
 import { ScheduleControl } from '../ui/schedule';
 
@@ -78,7 +79,6 @@ function Detail({ a, issues, onEdit }: { a: Account; issues: Issue[]; onEdit: ()
     if (r) session.toast(r === 'valid' ? 'good' : 'warn', r === 'valid' ? `${a.name} : connexion réussie avec ce mot de passe.` : r === 'invalid' ? `${a.name} refuse ce mot de passe.` : `${a.name} n’a pas donné de réponse claire. S’il utilise la 2FA, seule la procédure sur son site fonctionne.`);
   };
   const open = isUnresolved(a), running = a.rotation.state === 'in_progress';
-  const breach = activeBreach(a);
   const c = registry.for(a);
   const ops = vault.list('operations').filter(o => o.accountId === a.id).sort((x, y) => y.startedAt - x.startedAt).slice(0, 5);
 
@@ -108,11 +108,11 @@ function Detail({ a, issues, onEdit }: { a: Account; issues: Issue[]; onEdit: ()
         {a.url && <div><dt>Site web</dt><dd>{c.simulated ? <span>{new URL(a.url).hostname}</span> : <a href={a.url} target="_blank" rel="noopener noreferrer">{new URL(a.url).hostname}<ExternalLink size={14} /></a>}</dd></div>}
         {a.notes && <div><dt>Notes</dt><dd className="pre">{a.notes}</dd></div>}
         {h && <div><dt>Robustesse</dt><dd><LevelBadge level={h.level} /></dd></div>}
-        <div><dt>Dernier changement</dt><dd>{date(a.passwordChangedAt)} ({ago(a.passwordChangedAt, now)})</dd></div>
+        <div><dt>Dernier changement</dt><dd>{a.passwordChangedAt > a.createdAt ? `${date(a.passwordChangedAt)} (${ago(a.passwordChangedAt, now)})` : `Inconnu, ajouté le ${date(a.createdAt)}`}</dd></div>
         <div><dt>État connu</dt><dd>{verifiedText(a.current)}</dd></div>
-        <div><dt>Fuites connues</dt><dd>{!breach ? 'Pas encore vérifié' : breach.count ? `Vu ${breach.count.toLocaleString('fr-FR')} fois (Have I Been Pwned)` : `Absent au ${date(breach.checkedAt)}`}</dd></div>
       </dl>
-      {issues.length > 0 && <Note tone="warn">{issues.map(i => ISSUES[i]).join('. ')}.{h?.reusedWith.length ? ` Partagé avec ${h.reusedWith.join(', ')}.` : ''}</Note>}
+      {issues.includes('old') && <Note tone="warn">{ISSUES.old}.</Note>}
+      {h && !a.deletedAt && <ExposurePanel h={h} />}
 
       {!a.deletedAt && <section><h3>Rotation</h3>
         <p className="muted">{a.connectorId === 'nextcloud' && c.mode === 'guided' ? 'Compte Nextcloud : la rotation automatique fonctionne dans l’extension KEYGUARD. Ici, procédure guidée.' : c.mode === 'guided' ? 'Procédure guidée : KEYGUARD prépare le mot de passe, vous le changez sur le site.' : c.simulated ? 'Automatique, simulée avec un service fictif.' : `Automatique, par l’API officielle de ${c.label}.`}</p>

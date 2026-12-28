@@ -12,6 +12,7 @@ import { date, errorText } from '../messages';
 import { session, useOpen, useSession } from '../session';
 import { Button, Confirm, Field, Modal, Note, PasswordInput, Segmented, StrengthMeter, Switch } from '../ui/kit';
 import { SyncRows } from '../ui/sync';
+import { MonitorRows } from '../ui/monitor';
 import { FrequencyPicker } from '../ui/schedule';
 import { CodeCard } from './Entry';
 import { GeneratorControls } from './Generator';
@@ -82,6 +83,8 @@ export function SettingsPage() {
         <details><summary>Format des mots de passe créés par rotation</summary><GeneratorControls min={14} value={st.rotation.generator} onChange={g => save(x => { x.rotation.generator = g; })} /></details>
       </Group>
 
+      <Group title="Surveillance des fuites"><MonitorRows Row={Row} /></Group>
+
       <Group title="Notifications">
         <Row title="Rotations réussies"><Switch label="Rotations réussies" checked={st.notifications.rotationSuccess} onChange={v => save(x => { x.notifications.rotationSuccess = v; })} /></Row>
         <Row title="Fuites et essais de déverrouillage"><Switch label="Fuites et essais de déverrouillage" checked={st.notifications.security} onChange={v => save(x => { x.notifications.security = v; })} /></Row>
@@ -96,7 +99,7 @@ export function SettingsPage() {
         <Row title="Sauvegarde chiffrée" hint={onlyReal ?? 'Un fichier illisible sans votre mot de passe maître. Il sert aussi à passer sur un autre appareil. Attention : une sauvegarde ancienne contient d’anciens mots de passe.'}><Button disabled={demo} onClick={() => void makeBackup()}><Download size={16} />Exporter</Button></Row>
         {!demo && <Row title="Effacer ce coffre" hint={st.sync ? 'Supprime les données de cet appareil. Le serveur et les autres appareils gardent les leurs.' : 'Supprime toutes les données de cet appareil.'}><Button kind="danger" onClick={() => setDialog('erase')}>Effacer</Button></Row>}
       </Group>
-      <p className="fine">KEYGUARD 0.2, prototype non audité.</p>
+      <p className="fine">KEYGUARD 0.3, prototype non audité.</p>
 
       {dialog === 'master' && <MasterDialog onClose={() => setDialog(null)} />}
       {dialog === 'recovery' && <RecoveryDialog onClose={() => setDialog(null)} />}

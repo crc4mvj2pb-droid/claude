@@ -33,7 +33,8 @@ export function reconcile(newer: Account, older: Account): Account {
   const merge = (lead: Account, other: Account): Account => ({
     ...newer,
     current: lead.current, candidate: lead.candidate, quarantine: lead.quarantine, history: lead.history,
-    rotation: { ...lead.rotation, enabled: newer.rotation.enabled, everyDays: newer.rotation.everyDays },
+    rotation: { ...lead.rotation, // Un ajout ponctuel déjà mené à bien sur un appareil ne doit pas être repris par l'autre.
+      enabled: newer.rotation.queued && !lead.rotation.queued ? lead.rotation.enabled : lead.rotation.queued ? true : newer.rotation.enabled, everyDays: newer.rotation.everyDays },
     passwordChangedAt: lead.passwordChangedAt, breach: lead.breach ?? other.breach,
     // Une suppression ne l'emporte pas sur une modification concurrente.
     deletedAt: newer.deletedAt && older.deletedAt ? newer.deletedAt : null,

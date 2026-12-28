@@ -2,9 +2,11 @@
 /**
  * Serveur de synchronisation KEYGUARD, à héberger soi-même. Aucune dépendance.
  * Il sert l'application (dist/) et conserve des enregistrements déjà chiffrés : il ne reçoit jamais
- * de mot de passe maître, de clé, ni de donnée lisible.
+ * de mot de passe maître, de clé, ni de donnée lisible (seule exception, facultative : KEYGUARD_HIBP_KEY).
  *
  *   KEYGUARD_REGISTRATION_KEY  clé demandée pour créer un coffre (générée et affichée si absente)
+ *   KEYGUARD_HIBP_KEY          facultatif : clé d'API Have I Been Pwned, pour vérifier les adresses e-mail depuis le web.
+ *                              Le serveur voit alors passer ces adresses (ou 6 caractères de leur empreinte), sans les noter.
  *   KEYGUARD_DATA (./keyguard-data)   PORT (8787)   HOST (127.0.0.1)
  *
  * Exposez-le derrière un proxy HTTPS : l'application refuse http:// ailleurs qu'en local.
@@ -16,10 +18,10 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const MAX_BODY = 25 * 1024 * 1024;
-const COLLECTIONS = new Set(['accounts', 'operations', 'events', 'notifications', 'settings', 'devices']);
+const COLLECTIONS = new Set(['accounts', 'operations', 'events', 'notifications', 'settings', 'devices', 'monitor']);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const SECURITY = {
-  'Content-Security-Policy': "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.pwnedpasswords.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.pwnedpasswords.com https://haveibeenpwned.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Opener-Policy': 'same-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
 };
@@ -33,7 +35,7 @@ const validHeader = (h, id) => h && h.value?.vaultId === id && str(h.sealed?.iv)
 const validKey = k => str(k, 200) && COLLECTIONS.has(k.split('/')[0]) && /^[a-z]+\/[A-Za-z0-9-]+$/.test(k);
 const validRecord = (r, key) => r === null || (r && r.key === key && `${r.collection}/${r.id}` === key && Number.isInteger(r.rev) && Number.isFinite(r.updatedAt) && str(r.iv, 64) && str(r.ct, 5_000_000));
 
-export function createKeyguardServer({ dataDir, registrationKey, webRoot }) {
+export function createKeyguardServer({ dataDir, registrationKey, webRoot, hibpKey, hibpApi = 'https://haveibeenpwned.com/api/v3' }) {
   const locks = new Map();
   /** Une opération à la fois par coffre : la comparaison de version et l'écriture sont indivisibles. */
   const exclusive = (id, fn) => {
@@ -56,6 +58,31 @@ export function createKeyguardServer({ dataDir, registrationKey, webRoot }) {
     for await (const c of req) { n += c.length; if (n > MAX_BODY) throw new Http(413); parts.push(c); }
     try { return JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { throw new Http(400); }
   };
+
+  /** Relais vers Have I Been Pwned, réservé aux appareils d'un coffre enregistré. Rien n'est conservé ni journalisé. */
+  async function breach(req, id) {
+    const token = /^Bearer (.{20,200})$/.exec(req.headers.authorization ?? '')?.[1];
+    const v = token && await load(id);
+    if (!v || !timingSafeEqual(Buffer.from(v.token, 'hex'), sha(token))) throw new Http(401);
+    if (!hibpKey) throw new Http(501);
+    let path = '/subscription/status';
+    if (req.method === 'POST') {
+      const q = await body(req);
+      if (/^[0-9A-F]{6}$/.test(q?.prefix ?? '')) path = `/breachedaccount/range/${q.prefix}`;
+      else if (str(q?.account, 254) && /^[^\s@/?#]+@[^\s@/?#]+$/.test(q.account)) path = `/breachedaccount/${encodeURIComponent(q.account)}`;
+      else throw new Http(400);
+    } else if (req.method !== 'GET') throw new Http(404);
+    let r;
+    try { r = await fetch(hibpApi + path, { headers: { 'hibp-api-key': hibpKey, 'user-agent': 'KEYGUARD-server' }, redirect: 'error', signal: AbortSignal.timeout(15_000) }); } catch { throw new Http(502); }
+    if (r.status === 429) throw Object.assign(new Http(429), { headers: { 'Retry-After': /^\d{1,5}$/.exec(r.headers.get('retry-after') ?? '')?.[0] ?? '10' } });
+    // 424 : la clé du serveur est refusée. Un 401 ferait croire au client que SON accès l'est.
+    if (r.status === 401) throw new Http(424);
+    if (r.status === 404) return []; // aucune fuite pour cette adresse
+    if (r.status === 400) throw new Http(400);
+    if (!r.ok) throw new Http(502);
+    const data = await r.json().catch(() => { throw new Http(502); });
+    return path.endsWith('/status') ? { Rpm: data.Rpm, IncludesKAnon: data.IncludesKAnon } : data;
+  }
 
   async function api(req, id, action, url) {
     const token = /^Bearer (.{20,200})$/.exec(req.headers.authorization ?? '')?.[1];
@@ -107,14 +134,14 @@ export function createKeyguardServer({ dataDir, registrationKey, webRoot }) {
     try {
       const url = new URL(req.url, 'http://x');
       const m = /^\/api\/v1\/vaults\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\/([a-z]+))?$/.exec(url.pathname);
-      if (m) return send(200, 'application/json', JSON.stringify(await api(req, m[1], m[2] ?? '', url)), { 'Cache-Control': 'no-store' });
+      if (m) return send(200, 'application/json', JSON.stringify(m[2] === 'breach' ? await breach(req, m[1]) : await api(req, m[1], m[2] ?? '', url)), { 'Cache-Control': 'no-store' });
       if (url.pathname.startsWith('/api/') || req.method !== 'GET' || !webRoot) throw new Http(404);
       const f = await page(url);
       return send(200, f.type, f.data, { 'Cache-Control': url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' });
     } catch (e) {
       const status = e instanceof Http ? e.status : 500;
       if (status === 500) console.error('erreur interne', e.code ?? e.name); // jamais le contenu de la requête
-      send(status, 'application/json', JSON.stringify({ error: status }));
+      send(status, 'application/json', JSON.stringify({ error: status }), e.headers);
     }
   });
 }
@@ -123,7 +150,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const given = process.env.KEYGUARD_REGISTRATION_KEY;
   const registrationKey = given || randomBytes(18).toString('base64url');
   const port = Number(process.env.PORT ?? 8787), host = process.env.HOST ?? '127.0.0.1';
-  createKeyguardServer({ dataDir: process.env.KEYGUARD_DATA ?? 'keyguard-data', registrationKey, webRoot: fileURLToPath(new URL('../dist', import.meta.url)) })
+  createKeyguardServer({ dataDir: process.env.KEYGUARD_DATA ?? 'keyguard-data', registrationKey, hibpKey: process.env.KEYGUARD_HIBP_KEY, hibpApi: process.env.KEYGUARD_HIBP_API, webRoot: fileURLToPath(new URL('../dist', import.meta.url)) })
     .listen(port, host, () => {
       console.log(`KEYGUARD : http://${host}:${port}`);
       if (!given) console.log(`Clé d'enregistrement (cette session) : ${registrationKey}`);

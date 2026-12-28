@@ -1,6 +1,6 @@
 import { uuid } from '../crypto/random';
 import { KeyguardError } from '../errors';
-import { DAY } from '../security/analysis';
+import { DAY, isScheduled } from '../security/analysis';
 import type { Account, Category, Secret } from '../types';
 import { assertResolved, type Vault } from './vault';
 
@@ -136,19 +136,51 @@ export class AccountService {
       a.rotation.everyDays = everyDays;
       a.rotation.nextAt = enabled ? nextDate(a, tx.now) : null;
       a.rotation.dueNotifiedAt = null;
+      a.rotation.queued = null;
       tx.put('accounts', a);
     });
   }
 
-  setBreach(id: string, secretId: string, count: number) {
+  /**
+   * Rejoint le prochain cycle de rotation. Ne contacte aucun service : à l'échéance, c'est le moteur habituel
+   * qui agit, avec ses sauvegardes et ses vérifications. Refusé si une rotation attend déjà une issue.
+   */
+  joinNextCycle(ids: string[]): Promise<number> {
     return this.vault.mutate(tx => {
-      const a = tx.get('accounts', id);
-      if (a.current.id !== secretId) return; // le mot de passe a changé pendant la requête
-      a.breach = { secretId, checkedAt: tx.now, count };
-      tx.put('accounts', a);
-      if (count > 0 && this.vault.settings.notifications.security) {
-        tx.put('notifications', { id: `breach-${secretId}`, at: tx.now, kind: 'breach_found', accountId: id, accountName: a.name, count, read: false });
+      const at = nextCycle(this.vault.list('accounts'), ids, tx.now);
+      for (const id of ids) {
+        const a = tx.get('accounts', id);
+        if (a.deletedAt) throw new KeyguardError('not_found');
+        if (a.rotation.state === 'in_progress') throw new KeyguardError('rotation_running');
+        assertResolved(a);
+        if (isQueued(a)) continue;
+        const { enabled, nextAt } = a.rotation;
+        a.rotation = { ...a.rotation, enabled: true, nextAt: enabled && nextAt !== null ? Math.min(nextAt, at) : at, dueNotifiedAt: null, queued: { at: tx.now, before: { enabled, nextAt } } };
+        tx.put('accounts', a);
+        tx.event('rotation_queued', { accountId: id, accountName: a.name });
       }
+      return at;
     });
   }
+  leaveNextCycle(id: string) {
+    return this.vault.mutate(tx => {
+      const a = tx.get('accounts', id);
+      if (a.rotation.state === 'in_progress') throw new KeyguardError('rotation_running');
+      if (!a.rotation.queued) return;
+      const { enabled, nextAt } = a.rotation.queued.before;
+      a.rotation = { ...a.rotation, enabled, nextAt: enabled && nextAt !== null ? Math.max(nextAt, tx.now + HOUR) : null, dueNotifiedAt: null, queued: null };
+      tx.put('accounts', a);
+    });
+  }
+}
+
+const HOUR = 3_600_000;
+export const isQueued = (a: Account) => !!a.rotation.queued && a.rotation.enabled;
+/**
+ * Prochain cycle : la date de la prochaine rotation déjà prévue d'un autre compte. Jamais avant une heure, pour pouvoir
+ * se raviser ; et jamais au-delà de 7 jours, sinon un mot de passe exposé attendrait trop. Sans planning : demain.
+ */
+export function nextCycle(all: Account[], joining: string[], now: number): number {
+  const dates = all.filter(a => !a.deletedAt && !joining.includes(a.id) && isScheduled(a) && a.rotation.nextAt! >= now + HOUR).map(a => a.rotation.nextAt!);
+  return dates.length ? Math.min(...dates, now + 7 * DAY) : now + DAY;
 }

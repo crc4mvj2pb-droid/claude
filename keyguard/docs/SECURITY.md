@@ -8,10 +8,11 @@ Prototype **non audité**.
 - **Au repos** : AES-256-GCM par enregistrement, IV aléatoire. Coffre, collection, identifiant et version sont authentifiés : un enregistrement déplacé ou altéré est refusé.
 - **En mémoire** : clé de session non extractible, oubliée au verrouillage ou après inactivité.
 - **Journaux** : opérations, événements et notifications sans secret, vérifié par test.
-- **Réseau (web)** : `api.pwnedpasswords.com` à la demande (5 caractères de SHA-1) et le serveur qui livre la page, si la synchronisation est active. La CSP bloque le reste.
+- **Réseau (web)** : `api.pwnedpasswords.com` (5 caractères de SHA-1), `haveibeenpwned.com` (catalogue public, sans paramètre), à la demande ou selon le rythme choisi, et le serveur qui livre la page, si la synchronisation est active. La CSP bloque le reste.
 - **Réseau (extension)** : en plus, les adresses que vous autorisez une à une. HTTPS exigé, redirections refusées pour que le mot de passe ne parte pas ailleurs.
 - **Synchronisation** : jeton aléatoire de 256 bits, dont le serveur ne garde que l'empreinte. En-tête scellé par la clé de coffre : un serveur malveillant ne peut pas en imposer un faux à un appareil déjà relié. Un serveur qui recule est détecté.
 - **Remplissage** : au clic, hôte exact, adresse revérifiée dans la page au moment de remplir. Ni sous-domaine, ni domaine ressemblant.
+- **Adresses e-mail** : vérifiées seulement après accord. Si l'abonnement HIBP le permet, 6 caractères de SHA-1 partent ; sinon l'adresse complète. Clé d'API chiffrée dans le coffre (extension) ou gardée par le serveur (web), jamais envoyée au navigateur.
 - **Aucun secret dans le code** : ceux de la démo sont tirés au lancement.
 
 ## Limites à connaître
@@ -21,6 +22,8 @@ Prototype **non audité**.
 - **Appareil compromis** : logiciel espion, extension malveillante ou XSS dans un coffre ouvert peuvent tout lire. JavaScript ne permet pas d'effacer une chaîne de la mémoire avec certitude.
 - **Hébergement web** : le serveur qui livre l'application pourrait livrer une version piégée. Des applications signées sont la vraie réponse. `frame-ancestors` et `nosniff` exigent des en-têtes HTTP ; le serveur fourni (`npm run server`) les pose.
 - **Serveur de synchronisation** : il voit le nombre, la taille et les dates des changements, et votre adresse IP. Il peut refuser de servir ou cacher des mises à jour récentes. Pas de limite de débit intégrée : à confier au proxy.
+- **Relais des adresses** : avec `KEYGUARD_HIBP_KEY`, ce serveur voit passer les adresses vérifiées, ou leur préfixe d'empreinte. Il ne les note pas, mais c'est une exception à « il ne reçoit rien de lisible ».
+- **Surveillance des fuites** : une seule source, limitée aux fuites publiques. « Safe » veut dire « rien trouvé », pas « sûr ». Les fuites sensibles et les adresses retirées à la demande de leur propriétaire ne sont pas visibles. HIBP voit l'adresse IP et l'heure des requêtes.
 - **Code d'appairage** : il permet de lire la copie chiffrée et de l'effacer du serveur. Il n'existe pas encore de révocation par appareil : pour exclure un appareil perdu, arrêtez puis réactivez la synchronisation, et changez les mots de passe qu'il contenait.
 - **Page déjà compromise** : un identifiant rempli dans une page piégée est lisible par elle.
 - **Import CSV** : le fichier exporté est en clair, KEYGUARD ne peut pas l'effacer.

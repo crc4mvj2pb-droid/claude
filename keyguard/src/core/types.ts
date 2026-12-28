@@ -43,6 +43,8 @@ export interface AccountRotation {
   deviceId: string | null;
   /** Date à laquelle l'échéance a été signalée (évite les notifications répétées). */
   dueNotifiedAt: number | null;
+  /** Ajout ponctuel au prochain cycle. `before` : planning à rétablir en cas de retrait ou après réussite. */
+  queued?: { at: number; before: { enabled: boolean; nextAt: number | null } } | null;
 }
 
 export interface BreachResult {
@@ -50,6 +52,31 @@ export interface BreachResult {
   checkedAt: number;
   /** Nombre d'occurrences annoncé par la source. 0 = absent du corpus. */
   count: number;
+  /** Première fois que la source l'a signalé. null = jamais signalé. */
+  detectedAt?: number | null;
+}
+
+/** Description d'une fuite, telle que publiée par la source. */
+export interface BreachInfo {
+  name: string; title: string; domain: string;
+  /** Date de la fuite, souvent approximative. */
+  date: number;
+  addedAt: number | null;
+  dataClasses: string[];
+  verified: boolean; sensitive: boolean; stealerLog: boolean;
+  ignored: boolean;
+}
+export interface Hit { name: string; detectedAt: number }
+export type MonitorSource = 'passwords' | 'sites' | 'emails';
+/** Résultats reçus des sources. Chiffré comme le reste : la liste des adresses et des sites est sensible. */
+export interface MonitorState {
+  id: 'monitor';
+  sites: Record<string, { checkedAt: number; hits: Hit[] }>;
+  emails: Record<string, { checkedAt: number; hits: Hit[] }>;
+  breaches: Record<string, BreachInfo>;
+  acks: Record<string, { secretId: string; names: string[] }>;
+  runs: Partial<Record<MonitorSource, { okAt: number | null; error: string | null; triedAt: number }>>;
+  lastRunAt: number | null;
 }
 
 export interface Account {
@@ -106,7 +133,7 @@ export interface Operation {
 export type EventType =
   | 'vault_created' | 'unlock' | 'unlock_failed' | 'lock'
   | 'accounts_imported' | 'sync_enabled' | 'sync_disabled' | 'account_added' | 'account_updated' | 'account_trashed' | 'account_restored' | 'account_purged'
-  | 'password_changed' | 'history_cleared'
+  | 'rotation_queued' | 'password_changed' | 'history_cleared'
   | 'master_changed' | 'recovery_renewed' | 'passkey_enabled' | 'passkey_disabled'
   | 'totp_enabled' | 'totp_disabled' | 'backup_exported';
 
@@ -122,7 +149,7 @@ export interface AuditEvent {
 
 export type NotificationKind =
   | 'rotation_success' | 'rotation_failed' | 'rotation_uncertain' | 'rotation_mfa'
-  | 'rotation_manual' | 'rotation_interrupted' | 'rotation_due' | 'breach_found' | 'unlock_failures';
+  | 'rotation_manual' | 'rotation_interrupted' | 'rotation_due' | 'breach_found' | 'account_exposed' | 'email_exposed' | 'unlock_failures';
 
 export interface AppNotification {
   id: string;
@@ -131,6 +158,7 @@ export interface AppNotification {
   accountId: string | null;
   accountName: string | null;
   count?: number;
+  detail?: string;
   read: boolean;
 }
 
@@ -159,6 +187,8 @@ export interface Settings {
   };
   totpSecret: string | null;
   sync: { url: string; token: string } | null;
+  /** Absent des coffres créés avant cette fonction. */
+  monitor?: { everyDays: 0 | 1 | 7; emails: boolean; apiKey: string | null };
 }
 
 export interface Device { id: string; label: string; firstSeen: number; lastSeen: number }
@@ -170,5 +200,6 @@ export interface Collections {
   notifications: AppNotification;
   settings: Settings;
   devices: Device;
+  monitor: MonitorState;
 }
 export type CollectionName = keyof Collections;

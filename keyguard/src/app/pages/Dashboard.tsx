@@ -36,9 +36,9 @@ export function Dashboard() {
           <h2 id="ov">Security Overview</h2>
           <p className="lead">{h.attention.length
             ? `${plural(h.attention.length, 'compte mérite', 'comptes méritent')} votre attention sur ${total}. Commencez par ${h.attention[0]!.account.name}.`
-            : 'Tous vos comptes sont en ordre.'}</p>
+            : 'Aucun problème repéré sur vos comptes.'}</p>
           <StrengthBar h={h} />
-          <details><summary>Comment ce score est calculé</summary><p>C’est la moyenne de vos comptes. Chacun part de la robustesse estimée de son mot de passe (0 à 100). La note est plafonnée à 40 s’il est réutilisé, à 5 s’il figure dans une fuite. Elle baisse de 15 points s’il a plus d’un an ou attend une vérification, de 10 après une rotation échouée. Un mot de passe non comparé aux fuites n’est pas pénalisé.</p></details>
+          <details><summary>Comment ce score est calculé</summary><p>C’est la moyenne de vos comptes. Chacun part de la robustesse estimée de son mot de passe (0 à 100). La note est plafonnée à 40 s’il est réutilisé, à 5 s’il figure dans une fuite, à 15 si c’est le compte. Elle baisse de 15 points s’il a plus d’un an ou attend une vérification, de 10 après une rotation échouée. Un mot de passe non comparé aux fuites n’est pas pénalisé.</p></details>
         </div>
       </section>
 

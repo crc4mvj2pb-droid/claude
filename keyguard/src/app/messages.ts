@@ -2,6 +2,7 @@
 import { KeyguardError, type ErrorCode } from '../core/errors';
 import type { Behavior } from '../core/demo/services';
 import type { Issue } from '../core/security/analysis';
+import type { Finding, Level, Risk } from '../core/security/exposure';
 import type { StrengthLevel } from '../core/security/strength';
 import type { AppNotification, AuditEvent, Category, OperationStatus, ReasonCode, StepId } from '../core/types';
 
@@ -19,7 +20,10 @@ const ERRORS: Record<ErrorCode, string> = {
   invalid_backup: 'Ce fichier n’est pas une sauvegarde KEYGUARD valide.',
   weak_generator: 'Ces réglages ne permettent pas un mot de passe assez robuste. Allongez-le ou ajoutez des types de caractères.',
   connector_missing: 'Aucun connecteur pour ce service.',
-  source_unreachable: 'Have I Been Pwned est injoignable. Rien n’a été conclu sur les mots de passe restants.',
+  source_unreachable: 'Have I Been Pwned est injoignable. Rien n’a été conclu sur ce qui restait à vérifier.',
+  breach_key_missing: 'La vérification des adresses demande une clé d’API Have I Been Pwned, à configurer dans les paramètres.',
+  breach_key_refused: 'Have I Been Pwned refuse la clé d’API, ou votre abonnement n’inclut pas cette recherche.',
+  breach_rate_limited: 'La limite de requêtes de votre abonnement Have I Been Pwned est atteinte. Les adresses restantes seront reprises à la prochaine analyse.',
   passkey_unsupported: 'Cet appareil ou ce navigateur ne sait pas protéger une clé par biométrie (WebAuthn PRF).',
   passkey_cancelled: 'La demande biométrique a été annulée ou refusée.',
   invalid_import: 'Ce fichier n’est pas un export CSV reconnu. Il doit avoir une ligne de titres avec au moins « password » et « url » ou « name ».',
@@ -37,7 +41,7 @@ export const CATEGORIES: Record<Category, string> = {
 };
 export const LEVELS: Record<StrengthLevel, string> = { strong: 'Robuste', fair: 'Moyen', weak: 'Faible' };
 export const ISSUES: Record<Issue, string> = {
-  breached: 'Présent dans une fuite connue', unresolved: 'Vérification en attente', failed: 'Rotation échouée',
+  breached: 'Mot de passe présent dans une fuite', exposed: 'Compte présent dans une fuite', unresolved: 'Vérification en attente', failed: 'Rotation échouée',
   weak: 'Mot de passe faible', reused: 'Mot de passe réutilisé', old: 'Inchangé depuis plus d’un an',
 };
 export const STATUSES: Record<OperationStatus | 'scheduled', string> = {
@@ -81,6 +85,8 @@ export function describeNotification(n: AppNotification): { title: string; body:
     case 'rotation_interrupted': return { tone: 'warn', title: `${a} : rotation interrompue`, body: 'L’issue est inconnue. Les deux mots de passe sont conservés.' };
     case 'rotation_due': return { tone: 'warn', title: `${a} : rotation à lancer`, body: 'L’échéance est atteinte. Lancez-la quand vous êtes prêt.' };
     case 'breach_found': return { tone: 'bad', title: `${a} : mot de passe présent dans une fuite`, body: `Vu ${(n.count ?? 0).toLocaleString('fr-FR')} fois selon Have I Been Pwned. Changez-le.` };
+    case 'account_exposed': return { tone: 'bad', title: `${a} : compte présent dans une fuite`, body: `Fuite « ${n.detail} », selon Have I Been Pwned. Renouvelez son mot de passe.` };
+    case 'email_exposed': return { tone: 'warn', title: `${a} figure dans ${plural(n.count ?? 0, 'fuite', 'fuites')}`, body: 'Le détail est dans Security Center.' };
     case 'unlock_failures': return { tone: 'warn', title: `${n.count} essais de déverrouillage échoués`, body: 'Si ce n’était pas vous, quelqu’un a eu accès à cet appareil.' };
   }
 }
@@ -94,6 +100,7 @@ export function describeEvent(e: AuditEvent): string {
     case 'unlock_failed': return 'Déverrouillage refusé';
     case 'lock': return e.detail === 'auto' ? 'Verrouillage automatique' : 'Verrouillage';
     case 'password_changed': return CHANGE[e.detail ?? ''] ?? 'Mot de passe modifié';
+    case 'rotation_queued': return 'Ajouté à la prochaine rotation';
     case 'accounts_imported': return `${e.detail} comptes importés`;
     case 'sync_enabled': return 'Synchronisation activée';
     case 'sync_disabled': return 'Synchronisation désactivée';
@@ -128,3 +135,25 @@ export function relative(t: number, now: number): string {
 /** Pour un fait passé : l'horloge d'affichage peut avoir quelques secondes de retard sur l'événement. */
 export const ago = (t: number, now: number) => relative(Math.min(t, now), now);
 export const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
+
+const MF = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+export const monthYear = (t: number) => MF.format(t);
+export const EXPOSURE: Record<Level, string> = { compromised: 'Compromised', warning: 'Warning', safe: 'Safe', unchecked: 'Non analysé' };
+export const RISKS: Record<Risk, string> = { critical: 'critique', high: 'élevé', moderate: 'modéré' };
+const CLASSES: Record<string, string> = {
+  'Email addresses': 'adresses e-mail', Passwords: 'mots de passe', Usernames: 'identifiants', Names: 'noms', 'Phone numbers': 'téléphones', 'Physical addresses': 'adresses postales',
+  'Dates of birth': 'dates de naissance', 'IP addresses': 'adresses IP', 'Geographic locations': 'localisations', Genders: 'genres', 'Password hints': 'indices de mot de passe',
+  'Partial credit card data': 'données partielles de carte', 'Credit cards': 'cartes bancaires', Purchases: 'achats', 'Job titles': 'postes', Employers: 'employeurs', 'Social media profiles': 'profils sociaux',
+};
+export const dataClass = (c: string) => CLASSES[c] ?? c;
+export function describeFinding(f: Finding): { text: string; meta: string } {
+  switch (f.kind) {
+    case 'password': return { text: `Ce mot de passe apparaît ${f.count.toLocaleString('fr-FR')} fois dans des fuites publiques.`, meta: `Repéré le ${date(f.detectedAt)}. La source ne date pas les mots de passe` };
+    case 'account': return { text: `Votre adresse figure dans la fuite « ${f.breach.title} » de ce site (${monthYear(f.breach.date)}).`, meta: details(f.breach, f.detectedAt) };
+    case 'site': return { text: `Ce site a subi la fuite « ${f.breach.title} » (${monthYear(f.breach.date)}). ${f.hidden ? 'La source la juge sensible et n’indique pas si votre adresse y figure.' : 'Votre compte n’y est pas confirmé : son adresse n’a pas été vérifiée.'}`, meta: details(f.breach, f.detectedAt) };
+    case 'reused': return { text: `Même mot de passe que ${f.with.join(', ')}.${f.exposedBy ? ` Le compte ${f.exposedBy} figure dans une fuite de mots de passe.` : ''}`, meta: '' };
+    case 'weak': return { text: 'Mot de passe facile à deviner.', meta: '' };
+  }
+}
+const details = (b: { dataClasses: string[]; verified: boolean }, at: number) =>
+  `${b.dataClasses.length ? `Exposés : ${b.dataClasses.slice(0, 6).map(dataClass).join(', ')}. ` : ''}${b.verified ? '' : 'Fuite non vérifiée par la source. '}Repérée le ${date(at)}`;

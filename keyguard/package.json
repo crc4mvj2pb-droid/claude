@@ -1,6 +1,6 @@
 {
   "name": "keyguard",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,7 +12,7 @@
     "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
     "build:extension": "vite build --mode extension",
     "server": "node server/keyguard-server.mjs",
-    "e2e": "node e2e/app.mjs && node e2e/sync.mjs",
+    "e2e": "node e2e/app.mjs && node e2e/sync.mjs && node e2e/breach.mjs",
     "e2e:extension": "node e2e/extension.mjs"
   },
   "dependencies": {

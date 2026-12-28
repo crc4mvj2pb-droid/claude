@@ -11,7 +11,7 @@ export async function exportBackup(storage: StoragePort, now: number): Promise<s
   return JSON.stringify({ type: 'keyguard-backup', format: 1, exportedAt: now, header, records: await storage.readAll() } satisfies Backup);
 }
 
-const COLLECTIONS = new Set(['accounts', 'operations', 'events', 'notifications', 'settings', 'devices']);
+const COLLECTIONS = new Set(['accounts', 'operations', 'events', 'notifications', 'settings', 'devices', 'monitor']);
 const str = (v: unknown): v is string => typeof v === 'string';
 
 /** N'écrase jamais un coffre existant. L'authenticité est vérifiée au déverrouillage (AES-GCM). */

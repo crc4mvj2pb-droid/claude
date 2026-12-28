@@ -10,7 +10,7 @@ import type { StoragePort, StoredRecord } from './storage';
 
 type State = { [K in CollectionName]: Map<string, Collections[K]> };
 const emptyState = (): State => ({
-  accounts: new Map(), operations: new Map(), events: new Map(), notifications: new Map(), settings: new Map(), devices: new Map(),
+  accounts: new Map(), operations: new Map(), events: new Map(), notifications: new Map(), settings: new Map(), devices: new Map(), monitor: new Map(),
 });
 
 export const defaultSettings = (): Settings => ({
@@ -23,6 +23,7 @@ export const defaultSettings = (): Settings => ({
   rotation: { defaultDays: 90, autoRun: true, keepHistory: false, generator: { ...PRESETS.strong } },
   totpSecret: null,
   sync: null,
+  monitor: { everyDays: 0, emails: false, apiKey: null },
 });
 
 /** Vue transactionnelle : tout ou rien, sur disque comme en mémoire. */

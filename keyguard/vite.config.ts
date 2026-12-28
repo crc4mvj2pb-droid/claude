@@ -4,10 +4,10 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 
-/** `wasm-unsafe-eval` : requis pour Argon2id (WebAssembly). Aucun script distant, une seule destination réseau. */
+/** `wasm-unsafe-eval` : requis pour Argon2id (WebAssembly). Aucun script distant, une seule source externe, Have I Been Pwned. */
 const CSP = [
   "default-src 'none'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:",
-  "font-src 'self'", "connect-src 'self' https://api.pwnedpasswords.com", "base-uri 'none'", "form-action 'none'",
+  "font-src 'self'", "connect-src 'self' https://api.pwnedpasswords.com https://haveibeenpwned.com", "base-uri 'none'", "form-action 'none'",
 ].join('; ');
 
 const csp = (): Plugin => ({
@@ -22,7 +22,7 @@ const manifest = (): Plugin => ({
     // Réservé aux tests automatisés, qui ne peuvent pas cliquer sur la demande d'autorisation du navigateur.
     const granted = process.env.KEYGUARD_E2E_HOSTS?.split(',');
     this.emitFile({ type: 'asset', fileName: 'manifest.json', source: JSON.stringify({
-      manifest_version: 3, name: 'KEYGUARD', version: '0.2.0', minimum_chrome_version: '120',
+      manifest_version: 3, name: 'KEYGUARD', version: '0.3.0', minimum_chrome_version: '120',
       description: 'Coffre de mots de passe chiffré, remplissage et rotation automatique vérifiée.',
       action: { default_popup: 'popup.html', default_title: 'KEYGUARD' }, icons: { 48: 'icon-48.png', 128: 'icon-128.png' },
       permissions: ['activeTab', 'scripting'], optional_host_permissions: ['https://*/*', 'http://localhost/*', 'http://127.0.0.1/*'],

@@ -1,6 +1,7 @@
 import { ChevronDown, LifeBuoy, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import type { Account, Operation, OperationStatus } from '../../core/types';
+import { isQueued } from '../../core/vault/accounts';
 import { date, dateTime, REASONS, relative } from '../messages';
 import { nav } from '../nav';
 import { useOpen } from '../session';
@@ -53,7 +54,7 @@ function Plan({ accounts, ops, now }: { accounts: Account[]; ops: Operation[]; n
           return <div className="plan-row" key={a.id}>
             <button type="button" className="plan-name" onClick={() => nav.account(a.id)}><Avatar name={a.name} /><span><b>{a.name}</b><small>{c.mode === 'guided' ? 'Guidée' : c.simulated ? 'Automatique, simulée' : `Automatique, ${c.label}`}</small></span></button>
             <ScheduleControl account={a} compact />
-            <div className="plan-next">{a.rotation.state === 'idle' && a.rotation.nextAt ? <><b>{relative(a.rotation.nextAt, now)}</b><small>{date(a.rotation.nextAt)}</small></> : <small>{a.rotation.state === 'idle' ? 'Pas de date' : 'Planning suspendu'}</small>}</div>
+            <div className="plan-next">{a.rotation.state === 'idle' && a.rotation.nextAt ? <><b>{relative(a.rotation.nextAt, now)}</b><small>{date(a.rotation.nextAt)}{isQueued(a) ? ', ajouté' : ''}</small></> : <small>{a.rotation.state === 'idle' ? 'Pas de date' : 'Planning suspendu'}</small>}</div>
             <div className="plan-status">{st ? <StatusBadge status={st} /> : <span className="status">Désactivée</span>}</div>
             <Button onClick={() => nav.rotate(a.id)}>{a.rotation.state === 'idle' ? 'Lancer' : 'Ouvrir'}</Button>
           </div>;

@@ -31,6 +31,8 @@ Au premier lancement : **Explorer la démo** (13 comptes fictifs, en mémoire) o
 | Rotation des autres sites | **Guidée** : KEYGUARD prépare, vous changez sur le site, vous confirmez |
 | Synchronisation entre appareils | Réelle, chiffrée de bout en bout, avec votre propre serveur |
 | Extension : remplissage au clic | Réel, testé dans Chromium ; non publiée sur les boutiques |
+| Surveillance des fuites : mots de passe et sites | Réelle, sans clé, par Have I Been Pwned |
+| Surveillance des fuites : adresses e-mail | Réelle, avec une clé d'API Have I Been Pwned (payante chez eux) |
 | Import CSV (Chrome, Edge, Firefox, Safari, Bitwarden, 1Password, LastPass) | Réel, testé sur des fichiers construits d'après ces formats |
 | Historique antérieur au lancement de la démo | Données d'exemple, étiquetées |
 | Applications natives (Windows, macOS, iOS, Android) | Absentes, architecture prévue |
@@ -59,5 +61,18 @@ KEYGUARD_REGISTRATION_KEY='une longue clé au hasard' KEYGUARD_DATA=/var/lib/key
 ```
 
 Placez un proxy HTTPS devant (Caddy, nginx) et ouvrez KEYGUARD à cette adresse. *Paramètres → Appareils et synchronisation → Activer*, puis collez le code d'appairage sur les autres appareils. Sauvegardez le dossier de données.
+
+## Surveillance des fuites
+
+*Security Center → Fuites → Analyser maintenant.* Mots de passe et sites sont vérifiés sans rien configurer. *Paramètres → Surveillance des fuites* règle l'analyse automatique, désactivée par défaut.
+
+Vérifier les adresses e-mail demande une [clé d'API](https://haveibeenpwned.com/API/Key), à placer selon l'usage :
+
+- **extension** : dans *Paramètres*, elle est chiffrée dans le coffre ;
+- **web** : sur votre serveur, `KEYGUARD_HIBP_KEY=… npm run server`, avec la synchronisation activée. Une page web ne peut pas interroger cette API directement. Préférez un fichier d'environnement lisible par le seul service.
+
+« Add to next rotation » place le compte à la date de la prochaine rotation déjà prévue, dans 7 jours au plus, ou le lendemain sans planning. Ce jour-là, le moteur habituel agit, avec ses sauvegardes et ses vérifications. L'analyse elle-même ne lance jamais de rotation.
+
+Mettez à jour le serveur avant les appareils : une version 0.2 refuse le nouveau type d'enregistrement.
 
 Documentation : [architecture](docs/ARCHITECTURE.md), [sécurité et limites](docs/SECURITY.md), [écrire un connecteur](docs/CONNECTORS.md).

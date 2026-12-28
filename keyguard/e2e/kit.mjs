@@ -16,8 +16,8 @@ export const finish = () => { process.exitCode = failed ? 1 : 0; };
 export const shot = (p, n) => (shots ? p.screenshot({ path: `${shots}/${n}.png` }) : undefined);
 export const go = (p, page) => p.evaluate(x => { location.hash = x; }, page);
 
-export async function startServer(port, data, key) {
-  const c = spawn(process.execPath, [`${root}/server/keyguard-server.mjs`], { env: { ...process.env, PORT: String(port), KEYGUARD_DATA: data, KEYGUARD_REGISTRATION_KEY: key }, stdio: ['ignore', 'pipe', 'inherit'] });
+export async function startServer(port, data, key, env = {}) {
+  const c = spawn(process.execPath, [`${root}/server/keyguard-server.mjs`], { env: { ...process.env, ...env, PORT: String(port), KEYGUARD_DATA: data, KEYGUARD_REGISTRATION_KEY: key }, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise(ok => c.stdout.once('data', ok));
   return () => c.kill();
 }

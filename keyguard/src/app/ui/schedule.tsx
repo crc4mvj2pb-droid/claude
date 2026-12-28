@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Account } from '../../core/types';
-import { MAX_FREQUENCY } from '../../core/vault/accounts';
+import { isQueued, MAX_FREQUENCY } from '../../core/vault/accounts';
 import { date } from '../messages';
 import { session, useOpen } from '../session';
 import { Switch } from './kit';
@@ -31,7 +31,7 @@ export function ScheduleControl({ account: a, compact }: { account: Account; com
       <Switch label={`Rotation de ${a.name}`} checked={a.rotation.enabled} onChange={v => save(v, a.rotation.everyDays)} />
       {!compact && <span>{a.rotation.enabled ? 'Activée' : 'Désactivée'}</span>}
       <FrequencyPicker key={a.id} label={`Fréquence pour ${a.name}`} days={a.rotation.everyDays} onChange={d => save(a.rotation.enabled, d)} />
-      {!compact && a.rotation.nextAt && a.rotation.state === 'idle' && <span className="muted">Prochaine : {date(a.rotation.nextAt)}</span>}
+      {!compact && a.rotation.nextAt && a.rotation.state === 'idle' && <span className="muted">Prochaine : {date(a.rotation.nextAt)}{isQueued(a) ? ' (ajouté au prochain cycle)' : ''}</span>}
     </div>
   );
 }

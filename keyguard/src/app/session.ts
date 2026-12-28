@@ -12,10 +12,11 @@ import { nextcloudConnector } from '../core/rotation/connectors/nextcloud';
 import { RotationEngine } from '../core/rotation/engine';
 import { Scheduler } from '../core/rotation/scheduler';
 import { analyzeVault, forgetStrengths, type VaultHealth } from '../core/security/analysis';
-import { HibpPasswords } from '../core/security/breach';
+import { directGateway, emailSource, HibpCatalog, HibpPasswords, validApiKey, type EmailGateway } from '../core/security/breach';
+import { BreachMonitor, monitorState, type Progress } from '../core/security/monitor';
 import { loadStrength } from '../core/security/strength';
 import { newSyncToken, pair, pairingCode, remoteHeader, SyncEngine } from '../core/sync/engine';
-import { httpTransport, syncOrigin } from '../core/sync/transport';
+import { httpTransport, relayGateway, syncOrigin } from '../core/sync/transport';
 import type { AppNotification, Settings } from '../core/types';
 import { AccountService } from '../core/vault/accounts';
 import { assertAllowed, recordFailure } from '../core/vault/attempts';
@@ -26,7 +27,7 @@ import { acquireTabLock, copySecret, deviceLabel, prefs } from '../platform/web/
 import { isExtension, onAsk, requestOrigin, siteOf } from '../platform/web/extension';
 import { IndexedDbStorage } from '../platform/web/indexeddb';
 import { unlockWithPasskey } from '../platform/web/passkey';
-import { describeNotification, errorText } from './messages';
+import { describeNotification, errorText, plural } from './messages';
 import { nav } from './nav';
 
 export type Phase = 'loading' | 'welcome' | 'locked' | 'totp' | 'recovery' | 'open';
@@ -46,7 +47,7 @@ class Session {
   hasVault = false;
   hasPasskey = false;
   blockedUntil = 0;
-  checkingBreaches = false;
+  scanning: Progress | null = null;
   open: Open | null = null;
   sync: { state: 'off' | 'busy' | 'ok' | 'error'; at: number | null; error: string | null } = { state: 'off', at: null, error: null };
   deviceId = '';
@@ -54,6 +55,8 @@ class Session {
   private real: StoragePort = new IndexedDbStorage();
   private demoState: { storage: MemoryStorage; hub: DemoServiceHub; password: string } | null = null;
   private pending: { vault: Vault; method: Method } | null = null;
+  private scanAbort: AbortController | null = null;
+  private scanTriedAt = 0;
   private syncer: SyncEngine | null = null;
   private syncTimer: ReturnType<typeof setTimeout> | undefined;
   private closing: Promise<void> = Promise.resolve();
@@ -84,7 +87,7 @@ class Session {
     document.addEventListener('visibilitychange', idle);
     addEventListener('focus', () => this.queueSync(200));
     addEventListener('online', () => this.queueSync(200));
-    setInterval(() => this.queueSync(0), 60_000);
+    setInterval(() => { this.queueSync(0); void this.autoScan(); }, 60_000);
     onAsk(m => {
       if (this.phase !== 'open' || !this.open || this.demo) return undefined; // verrouillé : pas de réponse
       const match = this.open.vault.list('accounts').filter(a => !a.deletedAt && siteOf(a.url) === m.host);
@@ -216,7 +219,7 @@ class Session {
     await engine.recoverInterrupted();
     await accounts.purgeExpired();
     await this.runSync();
-    if (this.open?.engine === engine) scheduler.start();
+    if (this.open?.engine === engine) { scheduler.start(); void this.autoScan(); }
   }
 
   // --- Synchronisation --------------------------------------------------------------------------
@@ -275,6 +278,9 @@ class Session {
     const o = this.open;
     if (!o) return;
     this.open = null;
+    this.scanAbort?.abort();
+    this.scanning = null;
+    this.scanTriedAt = 0;
     clearTimeout(this.syncTimer);
     const syncer = this.syncer;
     this.syncer = null;
@@ -310,28 +316,79 @@ class Session {
     const v = this.open!.vault;
     const minute = Math.floor(Date.now() / 60_000);
     if (this.healthCache?.v !== v.version || this.healthCache.minute !== minute) {
-      this.healthCache = { v: v.version, minute, value: analyzeVault(v.list('accounts'), Date.now()) };
+      this.healthCache = { v: v.version, minute, value: analyzeVault(v.list('accounts'), Date.now(), monitorState(v)) };
     }
     return this.healthCache.value;
   }
   setTheme(t: Settings['theme']) { prefs.set('theme', t); applyTheme(t); }
 
-  async checkBreaches(): Promise<void> {
-    const o = this.open;
-    if (!o || this.checkingBreaches) return;
-    this.checkingBreaches = true; this.bump();
-    const source = new HibpPasswords();
+  // --- Surveillance des fuites -------------------------------------------------------------------
+  get monitoring() { return this.open?.vault.settings.monitor ?? { everyDays: 0 as const, emails: false, apiKey: null }; }
+  /** Par où vérifier les adresses. null : rien n'est configuré. */
+  emailRoute(): 'key' | 'relay' | null {
+    if (this.demo) return null;
+    if (isExtension && this.monitoring.apiKey) return 'key';
+    return this.open?.vault.settings.sync ? 'relay' : null;
+  }
+  private gateway(): EmailGateway {
+    const { settings, header } = this.open!.vault, route = this.emailRoute();
+    if (route === 'key') return directGateway(this.monitoring.apiKey!);
+    if (route === 'relay') return relayGateway(settings.sync!, header.vaultId);
+    throw new KeyguardError('breach_key_missing');
+  }
+  monitor() {
+    return new BreachMonitor(this.open!.vault, {
+      passwords: new HibpPasswords(), catalog: new HibpCatalog(),
+      emails: this.monitoring.emails && !this.demo ? async () => emailSource(this.gateway(), this.scanAbort?.signal) : null,
+    });
+  }
+  async scan(o: { auto?: boolean; missingOnly?: boolean } = {}): Promise<void> {
+    const open = this.open;
+    if (!open || this.scanAbort) return;
+    const abort = this.scanAbort = new AbortController();
+    this.scanTriedAt = Date.now();
+    this.scanning = { source: 'passwords', done: 0, total: 0 }; this.bump();
     try {
-      let hits = 0;
-      const list = o.vault.list('accounts').filter(a => !a.deletedAt);
-      for (const a of list) {
-        const n = await source.occurrences(a.current.value);
-        if (n > 0) hits++;
-        await o.accounts.setBreach(a.id, a.current.id, n);
+      const r = await this.monitor().scan({ abort: abort.signal, missingOnly: !!o.missingOnly, onProgress: p => { if (this.open === open) { this.scanning = p; this.bump(); } } });
+      const errors = [...new Set(Object.values(r).filter(e => e !== null))];
+      if (!o.auto && this.open === open) {
+        const n = this.health().accounts.filter(h => h.exposure.level === 'compromised').length;
+        if (errors.length) this.toast('warn', `Analyse incomplète. ${errors.map(e => errorText(new KeyguardError(e))).join(' ')}`);
+        else this.toast(n ? 'warn' : 'info', n ? `Analyse terminée : ${plural(n, 'compte compromis', 'comptes compromis')}.` : 'Analyse terminée : aucune compromission trouvée dans les sources consultées.');
       }
-      this.toast(hits ? 'warn' : 'good', hits ? `${hits} mot(s) de passe présent(s) dans des fuites connues.` : `${list.length} mots de passe vérifiés, aucun dans les fuites connues.`);
-    } catch (e) { this.toast('bad', errorText(e)); }
-    finally { this.checkingBreaches = false; this.bump(); }
+    } catch (e) { if (this.open === open) this.toast('bad', errorText(e)); }
+    finally { if (this.scanAbort === abort) { this.scanAbort = null; this.scanning = null; this.bump(); } }
+  }
+  /** Seulement si l'utilisateur l'a activé. Après un échec, pas de nouvel essai avant dix minutes. */
+  private async autoScan() {
+    const o = this.open, days = this.monitoring.everyDays;
+    if (!o || !days || this.scanAbort || Date.now() - this.scanTriedAt < 600_000 || !o.vault.list('accounts').some(a => !a.deletedAt)) return;
+    const last = monitorState(o.vault).lastRunAt;
+    if (last === null || Date.now() - last > days * 86_400_000) await this.scan({ auto: true });
+    else if (this.monitor().incomplete) await this.scan({ auto: true, missingOnly: true });
+  }
+  async setMonitoring(p: Partial<NonNullable<Settings['monitor']>>) {
+    const next = { ...this.monitoring, ...p };
+    await this.open!.vault.updateSettings(s => { s.monitor = next; });
+    if (p.everyDays) { this.scanTriedAt = 0; void this.autoScan(); }
+  }
+  /** Essaie la clé avant de l'enregistrer. À appeler depuis un clic : le navigateur demande l'accès au site. */
+  async saveBreachKey(raw: string) {
+    const key = raw.trim();
+    if (!validApiKey(key)) throw new KeyguardError('breach_key_refused');
+    if (!(await requestOrigin('https://haveibeenpwned.com'))) throw new KeyguardError('source_unreachable');
+    const plan = await directGateway(key).plan();
+    await this.setMonitoring({ apiKey: key, emails: true });
+    return plan;
+  }
+  testEmailRoute() { return this.gateway().plan(); }
+  async joinNextCycle(ids: string[]) {
+    const { accounts, vault } = this.open!;
+    const at = await this.attempt(() => accounts.joinNextCycle(ids));
+    if (at === undefined) return;
+    const one = ids.length === 1 ? vault.get('accounts', ids[0]!) : null;
+    const when = new Date(one?.rotation.nextAt ?? at).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    this.toast('good', one ? `${one.name} rejoint la rotation du ${when}.` : `${ids.length} comptes rejoignent la rotation du ${when}.`);
   }
 
   async copy(text: string, label: string) {
@@ -362,7 +419,8 @@ class Session {
       if (this.seen.has(n.id)) continue;
       this.seen.add(n.id);
       const d = describeNotification(n);
-      if (!n.accountId || nav.current().rotating !== n.accountId) this.toast(d.tone, d.title, n.accountId); // déjà à l'écran sinon
+      const listed = nav.current().page === 'security' && ['breach_found', 'account_exposed', 'email_exposed'].includes(n.kind);
+      if (!listed && (!n.accountId || nav.current().rotating !== n.accountId)) this.toast(d.tone, d.title, n.accountId); // déjà à l'écran sinon
       this.system(n, v.settings);
     }
   }

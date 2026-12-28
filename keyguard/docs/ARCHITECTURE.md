@@ -65,3 +65,18 @@ Avant une rotation programmée, l'appareil se synchronise ; si le serveur est in
 ## Extension
 
 La fenêtre de l'extension ne détient ni clé ni coffre. Elle interroge l'onglet KEYGUARD déverrouillé, qui ne répond qu'à elle. Fermer l'onglet verrouille.
+
+## Surveillance des fuites
+
+- `security/breach.ts` : sources. Chacune répond avec une donnée reçue, ou lève.
+- `security/monitor.ts` : analyse. Trois passes indépendantes ; ce qui a échoué reste « non vérifié », le dernier succès garde sa date.
+- `security/exposure.ts` : fonction pure qui déduit le niveau.
+
+| Niveau | Condition |
+|---|---|
+| Compromised | mot de passe présent dans Pwned Passwords, ou adresse confirmée dans une fuite du site de ce compte |
+| Warning | faible, réutilisé, ou site touché sans confirmation pour ce compte |
+| Safe | mot de passe comparé, rien trouvé |
+| Non analysé | mot de passe actuel jamais comparé |
+
+Une fuite n'est classée comme passée que si KEYGUARD a **constaté** un changement de mot de passe plus d'un mois après elle, ou si l'utilisateur l'atteste. La date d'ajout au coffre ne prouve rien.

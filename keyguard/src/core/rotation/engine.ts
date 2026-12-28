@@ -187,6 +187,11 @@ export class RotationEngine {
         ...a.rotation, state: 'idle', reason: null, operationId: null, attemptStarted: false, deviceId: null, dueNotifiedAt: null,
         nextAt: a.rotation.enabled ? tx.now + delay * DAY : null,
       };
+      // Ajout ponctuel terminé : le compte retrouve le planning que l'utilisateur avait choisi.
+      if (changed && a.rotation.queued) {
+        if (!a.rotation.queued.before.enabled) { a.rotation.enabled = false; a.rotation.nextAt = null; }
+        a.rotation.queued = null;
+      }
       tx.put('accounts', a, { confirmedSecretId: chosen.id });
       // Les alertes de rotation de ce compte n'ont plus d'objet.
       for (const n of this.vault.list('notifications')) {

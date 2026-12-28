@@ -10,7 +10,7 @@ const stop = await startServer(PORT, await mkdtemp(join(tmpdir(), 'kg-e2e-')), '
 const b = await chromium.launch();
 const ctx = await b.newContext({ viewport: { width: 1360, height: 860 }, permissions: ['clipboard-read', 'clipboard-write'] });
 // Réponse déterministe : ces tests ne dépendent pas du réseau.
-await ctx.route('https://api.pwnedpasswords.com/**', r => r.abort());
+await ctx.route(/pwnedpasswords\.com|haveibeenpwned\.com/, r => r.abort());
 const p = await ctx.newPage(); const errors = [];
 p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 const btn = n => p.getByRole('button', { name: n });
@@ -31,7 +31,7 @@ await step('guidée', async () => { await go(p, 'rotation'); await p.locator('.p
 await step('planning', async () => { await p.waitForTimeout(300); await shot(p, 'plan'); await btn('Suivi').click(); await p.waitForTimeout(200); await shot(p, 'log'); await btn('Récupération').click(); await p.waitForTimeout(200); await shot(p, 'recovery'); });
 await step('coffre', async () => { await go(p, 'vault'); await p.locator('.accounts button', { hasText: 'Banque Alméria' }).first().click(); await p.waitForTimeout(400); await shot(p, 'vault'); await p.locator('.accounts button', { hasText: 'Cinéroute' }).first().click(); await p.waitForTimeout(300); await shot(p, 'vault-failed'); });
 await step('générateur', async () => { await go(p, 'generator'); await p.waitForTimeout(300); await shot(p, 'gen'); });
-await step('sécurité', async () => { await go(p, 'security'); await btn('Vérifier maintenant').click(); await p.getByText('est injoignable').waitFor({ timeout: 15000 }); await shot(p, 'sec'); await p.locator('main').evaluate(m => m.scrollTo(0, 1200)); await shot(p, 'sec2'); });
+await step('sécurité', async () => { await go(p, 'security'); await btn('Analyser maintenant').click(); await p.getByText('Analyse incomplète').waitFor({ timeout: 15000 }); if (await p.locator('.levels button', { hasText: 'Safe' }).locator('strong').textContent() !== '0') throw new Error('« Safe » sans réponse de la source'); await shot(p, 'sec'); await p.locator('main').evaluate(m => m.scrollTo(0, 1200)); await shot(p, 'sec2'); });
 await step('réglages clair', async () => { await go(p, 'preferences'); await btn('Clair').click(); await p.waitForTimeout(300); await shot(p, 'settings'); await go(p, 'dashboard'); await p.waitForTimeout(1000); await shot(p, 'dash-light'); await btn(/^Notifications/).click(); await p.waitForTimeout(200); await shot(p, 'bell'); await p.keyboard.press('Escape'); });
 for (const w of [390, 720]) await step('largeur ' + w, async () => {
   await p.setViewportSize({ width: w, height: 844 });
@@ -67,6 +67,6 @@ await step('renouveler le code + changer le maître', async () => { await go(p, 
 let backup;
 await step('export', async () => { await btn('Exporter').click(); await btn('Copier le texte').click(); backup = await p.evaluate(() => navigator.clipboard.readText()); if (!backup.includes('keyguard-backup') || /exemple/i.test(backup)) throw new Error('backup'); await p.locator('dialog').getByRole('button', { name: 'Fermer' }).click(); });
 await step('code de récupération', async () => { await p.locator('.side-foot').getByRole('button', { name: 'Verrouiller' }).click(); await btn('Mot de passe oublié ?').click(); await p.getByLabel('Code de récupération').fill(code); await btn('Déverrouiller').click(); await p.locator('.shell').waitFor(); await go(p, 'vault'); await p.locator('.accounts b', { hasText: 'Exemple' }).waitFor(); });
-await step('historique + effacer + restaurer', async () => { await go(p, 'security'); await p.getByText('Déverrouillage refusé').first().waitFor(); await shot(p, 'logins'); await go(p, 'preferences'); await btn('Effacer').click(); await p.getByLabel(/Écrivez/).fill('EFFACER'); await btn('Tout effacer').click(); await btn('Créer mon coffre').waitFor(); await p.locator('input[type=file]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(backup) }); await p.getByText('Bon retour').waitFor(); });
+await step('historique + effacer + restaurer', async () => { await go(p, 'security'); await btn('Historique').click(); await p.getByText('Déverrouillage refusé').first().waitFor(); await shot(p, 'logins'); await go(p, 'preferences'); await btn('Effacer').click(); await p.getByLabel(/Écrivez/).fill('EFFACER'); await btn('Tout effacer').click(); await btn('Créer mon coffre').waitFor(); await p.locator('input[type=file]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(backup) }); await p.getByText('Bon retour').waitFor(); });
 await step('erreurs de page', async () => { const bad = errors.filter(e => !/ERR_FAILED/.test(e)); if (bad.length) throw new Error([...new Set(bad)].join('\n')); });
 await b.close(); stop(); finish();
