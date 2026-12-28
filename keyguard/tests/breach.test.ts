@@ -177,7 +177,7 @@ describe('ce qui sort de l’appareil', () => {
   });
   it('codes de réponse : 404 = aucune, 401 = clé, 429 = attendre, reste = inconnu', async () => {
     const src = (r: () => Response) => emailSource(directGateway('a'.repeat(32), spy(u => (u.endsWith('/status') ? Response.json({ Rpm: 10 }) : r())).fetcher));
-    expect((await src(() => new Response())).intervalMs).toBe(6000);
+    expect((await src(() => new Response())).intervalMs).toBe(6250);
     expect(await (await src(() => new Response(null, { status: 404 }))).breaches('a@b.fr')).toEqual([]);
     expect(await (await src(() => Response.json([{ Name: 'A' }]))).breaches('a@b.fr')).toEqual(['A']);
     await expect((await src(() => new Response(null, { status: 401 }))).breaches('a@b.fr')).rejects.toMatchObject({ code: 'breach_key_refused' });

@@ -32,7 +32,7 @@ Au premier lancement : **Explorer la démo** (13 comptes fictifs, en mémoire) o
 | Synchronisation entre appareils | Réelle, chiffrée de bout en bout, avec votre propre serveur |
 | Extension : remplissage au clic | Réel, testé dans Chromium ; non publiée sur les boutiques |
 | Surveillance des fuites : mots de passe et sites | Réelle, sans clé, par Have I Been Pwned |
-| Surveillance des fuites : adresses e-mail | Réelle, avec une clé d'API Have I Been Pwned (payante chez eux) |
+| Surveillance des fuites : adresses e-mail | Réelle, testée avec les adresses de test de HIBP, avec une clé d'API Have I Been Pwned (payante chez eux) |
 | Import CSV (Chrome, Edge, Firefox, Safari, Bitwarden, 1Password, LastPass) | Réel, testé sur des fichiers construits d'après ces formats |
 | Historique antérieur au lancement de la démo | Données d'exemple, étiquetées |
 | Applications natives (Windows, macOS, iOS, Android) | Absentes, architecture prévue |

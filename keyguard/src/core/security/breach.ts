@@ -130,7 +130,7 @@ export async function emailSource(gateway: EmailGateway, abort?: AbortSignal): P
   const plan = await gateway.plan(abort);
   return {
     anonymous: plan.anonymous,
-    intervalMs: Math.ceil(60_000 / plan.perMinute),
+    intervalMs: Math.ceil(60_000 / plan.perMinute) + 250, // marge conseillée par la source
     async breaches(email, stop) {
       const hash = await sha1(email);
       const r = await gateway.query(plan.anonymous ? { prefix: hash.slice(0, 6) } : { account: email }, stop);

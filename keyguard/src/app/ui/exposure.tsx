@@ -53,7 +53,7 @@ export function ExposurePanel({ h }: { h: AccountHealth }) {
   return (
     <section><h3>Exposition <ExposureBadge level={x.level} /></h3>
       {x.findings.length > 0 ? <Findings x={x} /> : <p className="muted">{x.level === 'safe' ? 'Rien trouvé dans les sources consultées. Cela ne prouve pas que ce compte est sûr.' : 'Ce mot de passe n’a pas encore été comparé aux fuites connues.'}</p>}
-      <p className="muted small">{x.checkedAt ? `Vérifié le ${date(x.checkedAt)}. ` : ''}{x.gaps.includes('email') && x.checkedAt ? 'Adresse e-mail non vérifiée. ' : ''}{x.elsewhere > 0 ? `Votre adresse figure aussi dans ${plural(x.elsewhere, 'autre fuite', 'autres fuites')}.` : ''}</p>
+      <p className="muted small">{x.checkedAt ? `Vérifié le ${date(x.checkedAt)}. ` : ''}{x.gaps.includes('email') && x.checkedAt ? 'Adresse e-mail non vérifiée. ' : ''}{x.elsewhere > 0 ? `Votre adresse figure aussi dans ${plural(x.elsewhere, 'autre fuite', 'autres fuites')}. ` : ''}{x.checkedAt && <>Source : <a href="https://haveibeenpwned.com" target="_blank" rel="noopener noreferrer">Have I Been Pwned</a>.</>}</p>
       {x.past.length > 0 && <p className="muted small">Fuites antérieures à votre dernier changement : {x.past.map(b => b.title).join(', ')}. {acked && <button type="button" className="link" onClick={() => void session.attempt(() => session.monitor().acknowledge(h.account.id, false))}>Rétablir l’alerte</button>}</p>}
       {x.findings.length > 0 ? <ExposureActions h={h} /> : x.level === 'unchecked' && <Button onClick={() => nav.go('security')}>Ouvrir Security Center</Button>}
     </section>
