@@ -1,0 +1,44 @@
+import type { Sealed, VaultHeader } from '../crypto/keyring';
+import type { CollectionName } from '../types';
+
+/** Un enregistrement chiffré. Seuls ces champs sont lisibles sans la clé (voir docs/SECURITY.md). */
+export interface StoredRecord extends Sealed {
+  key: string;
+  collection: CollectionName;
+  id: string;
+  /** Compteur de version : socle de la future synchronisation multi-appareils. */
+  rev: number;
+  updatedAt: number;
+}
+
+/** Tentatives de déverrouillage échouées, seules données inscriptibles coffre verrouillé. Aucun secret. */
+export interface AttemptLog { failures: number[]; blockedUntil: number }
+
+export interface WriteBatch { header?: VaultHeader; put?: StoredRecord[]; del?: string[] }
+
+/** Port de stockage. `write` DOIT être atomique et durable avant de se résoudre. */
+export interface StoragePort {
+  readHeader(): Promise<VaultHeader | null>;
+  readAll(): Promise<StoredRecord[]>;
+  write(batch: WriteBatch): Promise<void>;
+  readAttempts(): Promise<AttemptLog>;
+  writeAttempts(log: AttemptLog): Promise<void>;
+  destroy(): Promise<void>;
+}
+
+/** Stockage volatile : mode démonstration et tests. */
+export class MemoryStorage implements StoragePort {
+  header: VaultHeader | null = null;
+  records = new Map<string, StoredRecord>();
+  attempts: AttemptLog = { failures: [], blockedUntil: 0 };
+  async readHeader() { return this.header; }
+  async readAll() { return [...this.records.values()]; }
+  async write(b: WriteBatch) {
+    if (b.header) this.header = b.header;
+    for (const r of b.put ?? []) this.records.set(r.key, r);
+    for (const k of b.del ?? []) this.records.delete(k);
+  }
+  async readAttempts() { return this.attempts; }
+  async writeAttempts(l: AttemptLog) { this.attempts = l; }
+  async destroy() { this.header = null; this.records.clear(); this.attempts = { failures: [], blockedUntil: 0 }; }
+}

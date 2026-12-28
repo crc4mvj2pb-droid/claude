@@ -1,0 +1,11 @@
+export type ErrorCode =
+  | 'bad_credentials' | 'no_vault' | 'vault_exists' | 'locked' | 'corrupted' | 'throttled'
+  | 'unresolved_rotation' | 'rotation_running' | 'credential_loss_prevented' | 'not_found'
+  | 'invalid_backup' | 'weak_generator' | 'connector_missing' | 'source_unreachable' | 'passkey_unsupported' | 'passkey_cancelled' | 'other_tab';
+
+export class KeyguardError extends Error {
+  constructor(readonly code: ErrorCode, message?: string) {
+    super(message ?? code);
+    this.name = 'KeyguardError';
+  }
+}

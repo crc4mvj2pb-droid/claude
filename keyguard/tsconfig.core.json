@@ -1,0 +1,6 @@
+{
+  "//": "Le noyau est compilé SANS les types DOM : toute dépendance à window/document casse le build.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023", "WebWorker"], "types": [] },
+  "include": ["src/core"]
+}
