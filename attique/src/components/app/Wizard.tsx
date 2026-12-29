@@ -6,7 +6,7 @@ import { api, ApiError, errorText } from "@/lib/api";
 import { STYLES } from "@/lib/styles";
 
 type Page = { key: string; file: Blob; name: string; thumb: string | null; role: "level" | "view"; level: number; on: boolean };
-const MODEL = /\.(glb|obj|stl)$/i, IMAGE = /\.(png|jpe?g|webp|tiff?)$/i, MAX = 40 * 1024 * 1024;
+const MODEL = /\.(glb|obj|stl)$/i, IMAGE = /\.(png|jpe?g|webp|tiff?)$/i;
 const ROOFS = [["", "Selon le style"], ["flat", "Toit plat"], ["gable", "Deux pans"], ["hip", "Quatre pans"], ["shed", "Un pan"]] as const;
 const levelName = (n: number) => (n === 0 ? "Rez-de-chaussée" : n === 1 ? "1er étage" : `${n}e étage`);
 
@@ -28,7 +28,7 @@ async function pdfPages(file: File, onPage: (n: number, total: number) => void):
   return out;
 }
 
-export function Wizard({ vision, credits, guest }: { vision: boolean; credits: number; guest: boolean }) {
+export function Wizard({ vision, credits, guest, max }: { max: number; vision: boolean; credits: number; guest: boolean }) {
   const router = useRouter(), input = useRef<HTMLInputElement>(null), [over, setOver] = useState(false), [source, setSource] = useState<File | null>(null), [pages, setPages] = useState<Page[]>([]);
   const [busy, setBusy] = useState(""), [error, setError] = useState<{ text: string; code?: string } | null>(null), [name, setName] = useState(""), [style, setStyle] = useState("contemporain"), [roof, setRoof] = useState(""), [width, setWidth] = useState("");
   const [preview, setPreview] = useState(0), isModel = !!source && MODEL.test(source.name);
@@ -37,7 +37,7 @@ export function Wizard({ vision, credits, guest }: { vision: boolean; credits: n
   async function take(list: FileList | File[]) {
     const files = [...list]; if (!files.length) return;
     setError(null); setPreview(0);
-    const big = files.find((f) => f.size > MAX); if (big) return setError({ text: `${big.name} dépasse 40 Mo.` });
+    const big = files.find((f) => f.size > max * 1048576); if (big) return setError({ text: `${big.name} dépasse ${max} Mo.` });
     const first = files[0], title = first.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, 120);
     if (MODEL.test(first.name)) { setPages([]); setSource(first); setName(title); return; }
     try {
@@ -47,6 +47,8 @@ export function Wizard({ vision, credits, guest }: { vision: boolean; credits: n
       setSource(first); setName(title);
     } catch { setError({ text: "Ce PDF n'a pas pu être ouvert. S'il est protégé par un mot de passe, exportez-en une copie libre." }); } finally { setBusy(""); }
   }
+  // Un fichier choisi avant que la page ne soit prête ne doit pas être perdu.
+  useEffect(() => { const f = input.current?.files; if (f?.length) void take(f); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const patch = (k: string, v: Partial<Page>) => setPages((l) => l.map((p) => (p.key === k ? { ...p, ...v } : p)));
   const chosen = pages.filter((p) => p.on), levels = chosen.filter((p) => p.role === "level").map((p) => p.level), dup = new Set(levels).size !== levels.length;
   const w = Number(width.replace(",", ".")), badWidth = !!width && !(w >= 2 && w <= 200);
@@ -72,7 +74,7 @@ export function Wizard({ vision, credits, guest }: { vision: boolean; credits: n
         <input ref={input} type="file" multiple className="sr" id="fichier" accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff,.glb,.obj,.stl" onChange={(e) => { if (e.target.files) void take(e.target.files); e.target.value = ""; }} />
         <label htmlFor="fichier" className="btn btn-main">{busy ? <><span className="spin" />{busy}</> : "Choisir un fichier"}</label>
         {error && <p className="notice notice-bad" role="alert">{error.text}</p>}
-        <p className="drop-note">{vision ? "Un croquis ou une photo de façade conviennent aussi." : "Pour un bon relevé : vue de dessus, murs pleins et foncés, angles droits. Les croquis à main levée ne sont pas encore lus."} Jusqu&apos;à 40 Mo.</p>
+        <p className="drop-note">{vision ? "Un croquis ou une photo de façade conviennent aussi." : "Pour un bon relevé : vue de dessus, murs pleins et foncés, angles droits. Les croquis à main levée ne sont pas encore lus."} Jusqu&apos;à {max} Mo.</p>
         <p className="drop-note">Pas de plan sous la main ? <Link href="/galerie">Partez d&apos;une maison de la galerie</Link>.</p>
       </div>
     </div>

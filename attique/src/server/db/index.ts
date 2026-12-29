@@ -15,6 +15,7 @@ async function open(): Promise<Db> {
     const { default: postgres } = await import("postgres");
     const { drizzle } = await import("drizzle-orm/postgres-js");
     const { migrate } = await import("drizzle-orm/postgres-js/migrator");
+    if (env.netlify) return drizzle(postgres(env.databaseUrl, { max: 3, prepare: false, idle_timeout: 20 }), { schema }) as unknown as Db;
     // Verrou : plusieurs serveurs et workers peuvent démarrer ensemble sans appliquer deux fois une migration.
     const setup = postgres(env.databaseUrl, { max: 1, onnotice: () => {} });
     try { await setup`select pg_advisory_lock(724301)`; await migrate(drizzle(setup), { migrationsFolder }); } finally { await setup.end(); }

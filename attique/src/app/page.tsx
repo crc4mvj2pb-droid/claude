@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { Footer, Header } from "@/components/site/chrome";
-import { Hero } from "@/components/site/Hero";
+import { Film } from "@/components/site/Film";
 import { Compare, LiveDemo, Parallax, SmoothScroll } from "@/components/site/parts";
-import { Sequence } from "@/components/site/Sequence";
 import { Works } from "@/components/site/Works";
 import { capabilities } from "@/server/env";
 
@@ -12,12 +11,8 @@ export default function Home() {
     <>
       <SmoothScroll />
       <Header overlay />
-      <main id="contenu">
-        <Hero>
-          <h1>Votre plan devient une maison</h1>
-          <div className="hero-side"><p>Importez un plan. Faites le tour du projet en 3D, visitez les pièces et choisissez les matières avant le premier coup de pelle.</p><Link href="/creer" className="btn btn-main">Créer mon projet</Link></div>
-        </Hero>
-        <Sequence />
+      <main id="contenu" className="home">
+        <Film><Link href="/creer" className="btn btn-main">Créer mon projet</Link></Film>
         <section className="band band-brume">
           <div className="split">
             <div className="stack"><h2>Le même mur, au même endroit</h2><p className="lede">La maison est reconstruite sur votre plan, pas inspirée de lui. Faites glisser le trait pour vérifier.</p></div>

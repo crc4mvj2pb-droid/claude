@@ -1,0 +1,8 @@
+[build]
+  command = "npm run build"
+  publish = ".next"
+[build.environment]
+  NODE_VERSION = "22"
+# Déclaré explicitement : la détection automatique n'a pas lieu pour un déploiement par envoi de fichiers.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

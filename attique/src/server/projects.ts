@@ -11,7 +11,6 @@ import type { ProjectInput } from "./db/schema";
 import { AppError } from "./http";
 import { ownAsset, remove, saveAsset } from "./storage";
 
-export const MAX_FILE = 40 * 1024 * 1024;
 
 export async function ownProject(id: string, userId: string) {
   if (!/^[0-9a-f-]{36}$/.test(id)) throw new AppError(404, "Projet introuvable.");

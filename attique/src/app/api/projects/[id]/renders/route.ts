@@ -11,6 +11,7 @@ import { capabilities, env } from "@/server/env";
 import { AppError, route } from "@/server/http";
 import { runJob } from "@/server/jobs";
 import { ownProject } from "@/server/projects";
+import { whole } from "@/server/uploads";
 import { remove, saveAsset } from "@/server/storage";
 
 export const maxDuration = 300;
@@ -20,8 +21,8 @@ const Cycles = z.object({ camera: z.object({ pos: n3, target: n3, lens: z.number
 /** image/png : image du studio enregistrée. JSON : demande de rendu Cycles côté serveur. */
 export const POST = route(async (req, { params }: { params: Promise<{ id: string }> }) => {
   const u = await requireUser(), p = await ownProject((await params).id, u.id), plan = userPlan(u);
-  if (req.headers.get("content-type")?.startsWith("image/")) {
-    const thumb = new URL(req.url).searchParams.has("thumb"), raw = Buffer.from(await req.arrayBuffer());
+  if ((req.headers.get("x-upload-type") ?? req.headers.get("content-type"))?.startsWith("image/")) {
+    const thumb = new URL(req.url).searchParams.has("thumb"), raw = Buffer.from(await (await whole(req, u, 40e6)).arrayBuffer());
     if (raw.length > 40e6) throw new AppError(413, "Image trop lourde.");
     const max = thumb ? 960 : plan.maxRender;
     let img = sharp(raw, { limitInputPixels: 40e6 }).resize(max, max, { fit: "inside", withoutEnlargement: true });

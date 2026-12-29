@@ -36,4 +36,4 @@ export async function limit(key: string, max: number, seconds: number) {
   if (r.count > max) throw new AppError(429, "Trop de tentatives. Patientez quelques minutes avant de recommencer.", "rate");
 }
 /** Derrière un proxy de confiance, la dernière adresse ajoutée est la seule fiable. */
-export const clientIp = (req: Request) => req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "local";
+export const clientIp = (req: Request) => (process.env.NETLIFY_DB_URL && req.headers.get("x-nf-client-connection-ip")) || req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "local";

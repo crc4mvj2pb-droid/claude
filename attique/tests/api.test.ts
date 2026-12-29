@@ -107,4 +107,15 @@ describe("API", () => {
     expect((await act("delete-account", { current: "faux" }))[0]).toBe(400); expect((await act("delete-account", { current: "motdepasse-long" }))[0]).toBe(200); expect(await user("alice@example.com")).toBeUndefined();
   });
   it("la redirection après connexion reste interne", () => { for (const v of ["https://x.fr", "//x.fr", "/\\x.fr", undefined]) expect(nextPath(v)).toBe("/espace"); expect(nextPath("/projet/a-b")).toBe("/projet/a-b"); });
+  it("recolle un envoi arrivé en morceaux, puis efface les morceaux", async () => {
+    const up = await import("../src/app/api/uploads/route"), jar: Jar = new Map(); as(jar);
+    const r = new Response(form(png)), type = r.headers.get("content-type")!, all = Buffer.from(await r.arrayBuffer()), cut = Math.ceil(all.length / 3), ids: string[] = [];
+    for (let i = 0; i < all.length; i += cut) ids.push((await J(await up.POST(req("/api/uploads", { body: new Uint8Array(all.subarray(i, i + cut)) }), undefined)))[1].id);
+    const go = () => projects.POST(req("/api/projects", { method: "POST", headers: { "x-upload-parts": ids.join(","), "x-upload-type": type } }), undefined).then(J);
+    as(new Map()); expect((await go())[0]).toBe(401);
+    as(jar); const [st, d] = await go(); await settle();
+    expect(st).toBe(200); expect((await get(d.id))[1].status).toBe("ready");
+    expect(await (await getDb()).select().from(t.assets).where(eq(t.assets.kind, "upload"))).toHaveLength(0);
+    expect((await go())[0]).toBe(404);
+  });
 });

@@ -1,4 +1,6 @@
 import "@fontsource-variable/archivo/wdth.css";
+import "@fontsource-variable/bodoni-moda/standard.css";
+import "@fontsource-variable/bodoni-moda/standard-italic.css";
 import "@/styles/base.css";
 import "@/styles/site.css";
 import "@/styles/app.css";

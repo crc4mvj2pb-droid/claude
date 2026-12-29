@@ -5,7 +5,8 @@ import { currentUser, ensureUser } from "@/server/auth";
 import { env } from "@/server/env";
 import { AppError, clientIp, limit, route } from "@/server/http";
 import { runJob } from "@/server/jobs";
-import { createFromModel, createFromPlan, createFromSample, MAX_FILE } from "@/server/projects";
+import { createFromModel, createFromPlan, createFromSample } from "@/server/projects";
+import { whole } from "@/server/uploads";
 
 export const maxDuration = 300;
 const Meta = z.object({
@@ -22,10 +23,10 @@ export const POST = route(async (req) => {
     if (!s) throw new AppError(404, "Modèle introuvable.");
     return NextResponse.json({ id: (await createFromSample(await ensureUser(), s.model)).id });
   }
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_FILE * 2) throw new AppError(413, "Le fichier dépasse 40 Mo.");
-  const f = await req.formData(), source = f.get("source"), meta = Meta.parse(JSON.parse(String(f.get("meta"))));
+  if (Number(req.headers.get("content-length") ?? 0) > env.maxFile * 2) throw new AppError(413, `Le fichier dépasse ${env.maxFile / 1048576} Mo.`);
+  const f = await (await whole(req, await currentUser(), env.maxFile * 2)).formData(), source = f.get("source"), meta = Meta.parse(JSON.parse(String(f.get("meta"))));
   if (!(source instanceof File)) throw new AppError(400, "Aucun fichier reçu.");
-  if (source.size > MAX_FILE) throw new AppError(413, "Le fichier dépasse 40 Mo.");
+  if (source.size > env.maxFile) throw new AppError(413, `Le fichier dépasse ${env.maxFile / 1048576} Mo.`);
   const user = await ensureUser();
   if (f.get("kind") === "model") return NextResponse.json({ id: (await createFromModel(user, source, meta.name)).id });
   const files = f.getAll("page").filter((p): p is File => p instanceof File);

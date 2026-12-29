@@ -189,7 +189,7 @@ def backdrop(job, lib):
         if b.get("clear") is not None:
             # Dégagement dans l'axe de prise de vue.
             da = (a - math.radians(b["clear"]) + math.pi) % math.tau - math.pi
-            if abs(da) < math.radians(b.get("clearWidth", 38)):
+            if abs(da) < math.radians(b.get("clearWidth", 38)) and d < b.get("clearBeyond", 1e9):
                 continue
         s = .8 + rnd.random() * .7
         rot = Matrix.Rotation(rnd.random() * math.tau, 4, "Z")

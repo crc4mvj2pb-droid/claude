@@ -35,7 +35,7 @@ export const projects = pgTable("projects", {
 export const assets = pgTable("assets", {
   id: id(), userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
-  kind: text("kind", { enum: ["source", "page", "model", "render", "thumb"] }).notNull(),
+  kind: text("kind", { enum: ["source", "page", "model", "render", "thumb", "upload"] }).notNull(),
   filename: text("filename").notNull(), mime: text("mime").notNull(), size: bigint("size", { mode: "number" }).notNull(), key: text("key").notNull(),
   meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}), createdAt: created(),
 }, (t) => [index().on(t.projectId), index().on(t.userId, t.kind)]);

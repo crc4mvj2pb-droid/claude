@@ -63,4 +63,16 @@ stripe listen --forward-to localhost:3000/api/stripe
 - Hauteurs, toiture et matières ne figurent pas sur un plan : elles sont supposées, listées dans l'onglet Relevé et modifiables.
 - Un modèle 3D importé se regarde et se rend ; il n'est pas converti en murs modifiables. DWG, RVT et SKP ne sont pas lus.
 - Prix, nom et mentions légales (CGV, éditeur, hébergeur) sont à valider avant toute vente.
-- Les images du site sont des rendus Cycles des modèles de `src/engine/samples.ts`. Elles se régénèrent avec `worker/render.py`, `scripts/sequence.py` puis `npm run images`.
+- Les images du site sont des rendus Cycles des modèles de `src/engine/samples.ts`. Elles se régénèrent avec `worker/render.py` puis `npm run images`.
+
+## Déployer sur Netlify
+
+`netlify.toml` suffit : la base (Netlify Database) et les fichiers (Netlify Blobs) sont reconnus sans réglage. Le schéma est appliqué au déploiement depuis `netlify/database/migrations` ; toute nouvelle migration Drizzle doit y être copiée sous le nom `<horodatage>_<nom>.sql`.
+
+Limites de cet hébergement : 18 Mo par fichier importé, 60 s par traitement (le moteur de vision demanderait une fonction d'arrière-plan) et pas de Blender, donc pas de rendu Cycles côté serveur. Le rendu par lancer de rayons dans le navigateur reste disponible.
+
+## Le film de l'accueil
+
+1. `npx tsx scripts/film-job.ts <dossier du modèle> <tâche.json> <dossier des images>`
+2. `python scripts/film.py <tâche.json> 0,1,…,169` (Python avec `bpy`)
+3. `npx tsx scripts/film-images.ts <dossier des images>`

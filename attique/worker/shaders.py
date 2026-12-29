@@ -112,7 +112,9 @@ def make(mid, spec, night):
     c, rough, tex, metal = lin(spec["color"]), spec["rough"], spec["texture"], spec.get("metal", 0) or 0
     if tex == "glass":
         # Vitrage architectural : reflet de Fresnel sur transparence, sans caustiques.
-        fr = n.n("Fresnel", {"IOR": 1.45}).outputs[0]
+        # Vu de l'intérieur, l'indice s'inverse : sans cela la vitre fait miroir au-delà de 43 degrés.
+        back = n.n("NewGeometry").outputs["Backfacing"]
+        fr = n.n("Fresnel", {"IOR": n.ramp(back, 1.45, 1 / 1.45)}).outputs[0]
         fac = n.math("ADD", n.math("MULTIPLY", fr, 1.15), .02)
         tr = n.n("BsdfTransparent", {"Color": (.93, .97, .97, 1)}).outputs[0]
         gl = n.n("BsdfGlossy", {"Roughness": 0.0, "Color": (1, 1, 1, 1)}).outputs[0]

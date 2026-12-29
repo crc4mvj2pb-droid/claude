@@ -50,7 +50,7 @@ export function LiveDemo() {
   const act = <T,>(f: (v: T) => void) => (v: T) => { setTouched(true); f(v); };
   return (
     <section className="demo" ref={root}>
-      <div className="demo-view" onPointerDown={() => setTouched(true)}><img className="demo-poster" src="/images/hero-day.webp" alt="" loading="lazy" />{near && <Viewer model={model} light hour={hour} cut={open ? 0 : null} autoRotate={!touched} paused={!seen} label="Villa de démonstration en 3D. Glissez pour tourner autour." />}</div>
+      <div className="demo-view" onPointerDown={() => setTouched(true)}><img className="demo-poster" src="/images/film/112.webp" alt="" loading="lazy" />{near && <Viewer model={model} light hour={hour} cut={open ? 0 : null} autoRotate={!touched} paused={!seen} label="Villa de démonstration en 3D. Glissez pour tourner autour." />}</div>
       <div className="demo-panel">
         <div className="stack" style={{ gap: ".5rem" }}><h2>Prenez‑la en main</h2><p className="muted">Cette maison est en 3D, en direct. Glissez pour en faire le tour.</p></div>
         <Swatches label="Façade de l'étage" ids={near ? FACADES : []} value={skin} onChange={act(setSkin)} />

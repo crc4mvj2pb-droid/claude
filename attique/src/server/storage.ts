@@ -7,6 +7,9 @@ import { getDb, t } from "./db";
 import { env } from "./env";
 import { AppError } from "./http";
 
+/** Le conteneur Blobs fourni par Netlify ; lecture immédiate après écriture. */
+const blobs = async () => (await import("@netlify/blobs")).getStore({ name: "fichiers", consistency: "strong" });
+
 /** Fichiers : disque local par défaut, ou tout stockage compatible S3 (R2, Scaleway, OVH, AWS). */
 const s3 = () => { const c = env.s3!; return { c, aws: new AwsClient({ accessKeyId: c.key, secretAccessKey: c.secret, region: c.region, service: "s3" }) }; };
 const local = (key: string) => path.join(env.dataDir === "memory" ? "/tmp/attique-test" : env.dataDir, "files", key);
@@ -18,6 +21,7 @@ export async function put(key: string, data: Uint8Array, mime: string) {
     if (!r.ok) throw new Error(`Stockage : écriture refusée (${r.status})`);
     return;
   }
+  if (env.netlify) { await (await blobs()).set(key, new Uint8Array(data).buffer); return; }
   await mkdir(path.dirname(local(key)), { recursive: true });
   await writeFile(local(key), data);
 }
@@ -27,10 +31,12 @@ export async function get(key: string): Promise<Buffer> {
     if (!r.ok) throw new Error(`Stockage : lecture refusée (${r.status})`);
     return Buffer.from(await r.arrayBuffer());
   }
+  if (env.netlify) { const b = await (await blobs()).get(key, { type: "arrayBuffer" }); if (!b) throw new Error("Stockage : fichier absent"); return Buffer.from(b); }
   return readFile(local(key));
 }
 export async function remove(key: string) {
   if (env.s3) { await s3().aws.fetch(url(key), { method: "DELETE" }); return; }
+  if (env.netlify) { await (await blobs()).delete(key); return; }
   await rm(local(key), { force: true });
 }
 
