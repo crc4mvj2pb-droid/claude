@@ -1,6 +1,6 @@
 "use client";
 import Image from "next/image";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { useMotionValueEvent, type MotionValue } from "motion/react";
 
 /** Angles réellement rendus (studio/turntable.py) : 2° autour de la face avant, 9° ailleurs. */
@@ -24,20 +24,24 @@ export function loadFrames(slug: string, set: Set) {
   return Promise.all(Array.from({ length: n }, (_, i) => sheet(`/flacons/${slug}-${set}${i}.webp`)));
 }
 
-type Props = { slug: string; angle: MotionValue<number>; set?: Set; load?: boolean; alt: string; priority?: boolean; sizes: string; className?: string };
+type Props = { slug: string; angle: MotionValue<number>; set?: Set; load?: boolean; alt: string; priority?: boolean; sizes: string; className?: string; /** image déjà affichée ailleurs, montrée le temps que la bonne taille arrive */ seed?: HTMLImageElement | null };
 
 /**
  * Flacon photoréaliste qui tourne : 54 vues d'un même modèle 3D, calculées en lancer de rayons.
  * Au repos, une image haute définition ; dès que l'angle bouge, le canvas prend le relais.
  */
-export function Turntable({ slug, angle, set = "s", load = false, alt, priority, sizes, className = "" }: Props) {
+export function Turntable({ slug, angle, set = "s", load = false, alt, priority, sizes, className = "", seed }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null), still = useRef<HTMLDivElement>(null);
-  const sheets = useRef<HTMLImageElement[] | null>(null);
+  const sheets = useRef<HTMLImageElement[] | null>(null), ready = useRef(false);
 
   const draw = (deg: number) => {
     const c = canvas.current, s = sheets.current, st = still.current;
     if (!c || !st) return;
     const a = ((deg % 360) + 360) % 360, front = a < 0.4 || a > 359.6;
+    if ((front || !s) && seed?.naturalWidth && !ready.current) { // la bonne taille n'est pas encore là : on recopie l'image déjà à l'écran
+      if (c.width !== W) { c.width = W; c.height = H; }
+      const x = c.getContext("2d"); x?.clearRect(0, 0, W, H); x?.drawImage(seed, 0, 0, W, H); c.style.opacity = "1"; st.style.opacity = "0"; return;
+    }
     if (front || !s) { st.style.opacity = "1"; c.style.opacity = "0"; return; }
     const g = SETS[set], ctx = c.getContext("2d");
     if (!ctx) return;
@@ -56,6 +60,7 @@ export function Turntable({ slug, angle, set = "s", load = false, alt, priority,
   };
 
   useMotionValueEvent(angle, "change", draw);
+  useLayoutEffect(() => { if (seed) draw(angle.get()); }); // avant le premier affichage
   useEffect(() => {
     if (!load) return;
     let on = true;
@@ -66,7 +71,7 @@ export function Turntable({ slug, angle, set = "s", load = false, alt, priority,
 
   return (
     <div className={`relative aspect-[6/5] ${className}`}>
-      <div ref={still} className="absolute inset-0"><Image src={`/flacons/${slug}.webp`} alt={alt} fill sizes={sizes} quality={82} priority={priority} draggable={false} /></div>
+      <div ref={still} className="absolute inset-0"><Image src={`/flacons/${slug}.webp`} alt={alt} fill sizes={sizes} quality={82} priority={priority} draggable={false} onLoad={() => { ready.current = true; draw(angle.get()); }} /></div>
       <canvas ref={canvas} aria-hidden className="absolute inset-0 h-full w-full opacity-0" />
     </div>
   );

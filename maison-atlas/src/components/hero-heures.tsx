@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { minutes } from "@/lib/worlds";
 
 export type Heure = { slug: string; name: string; time: string; place: string };
-const NIGHT = new Set(["london", "paris", "mexico"]);
+const NIGHT = new Set(["london", "paris"]);
 
 /** Le même flacon, la même pierre, six heures du monde. La position du curseur règle l'heure, donc la lumière. */
 export function HeroHeures({ heures, slogan, cta }: { heures: Heure[]; slogan: string; cta: string }) {
@@ -46,6 +46,7 @@ export function HeroHeures({ heures, slogan, cta }: { heures: Heure[]; slogan: s
           </div>
         </div>
       ))}
+      <div aria-hidden className={`absolute inset-0 bg-[linear-gradient(#14100aa6,#14100a40_30%,#14100a26_60%,#14100a99)] transition-opacity duration-1000 wide:bg-[linear-gradient(#14100a80,transparent_18%),linear-gradient(to_right,#14100aa6,#14100a66_38%,transparent_60%)] ${dark ? "opacity-100" : "opacity-0"}`} />
       <div className="wrap absolute inset-x-0 top-[12svh] wide:top-[20svh]">
         <h1 lang="en" className="max-w-[11ch] text-[clamp(2.6rem,5.6vw,6.2rem)] leading-[0.98] font-[230] text-balance">{slogan}</h1>
       </div>

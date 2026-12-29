@@ -9,7 +9,7 @@ import { loadFrames, Turntable } from "./turntable";
 export type Actor = { slug: string; name: string; refNo: string; time: string; place: string; atmosphere: string; image: string };
 type Api = {
   /** Lance l'entrée dans l'univers d'un parfum depuis la position actuelle de son flacon. */
-  enter: (a: Actor, from: DOMRect, angle?: number) => void;
+  enter: (a: Actor, from: DOMRect, angle?: number, shown?: HTMLImageElement | null) => void;
   /** La fiche produit signale où le flacon doit se poser. */
   land: (slug: string, el: HTMLElement | null) => void;
   playing: string | null;
@@ -25,7 +25,7 @@ export function StageProvider({ children }: { children: ReactNode }) {
   const [actor, setActor] = useState<Actor | null>(null);
   const [cue, setCue] = useState({ place: false, words: false, leaving: false });
   const x = useMotionValue(0), y = useMotionValue(0), scale = useMotionValue(1), angle = useMotionValue(0);
-  const box = useRef({ w: 300, h: 471 });
+  const box = useRef({ w: 300, h: 250 }), seed = useRef<HTMLImageElement | null>(null);
   const node = useRef<HTMLDivElement>(null), veil = useRef<HTMLDivElement>(null);
   const targets = useRef(new Map<string, HTMLElement>());
   const skip = useRef(false), busy = useRef(false);
@@ -38,7 +38,7 @@ export function StageProvider({ children }: { children: ReactNode }) {
     return () => un.forEach((u) => u());
   }, [x, y, scale]);
 
-  const enter = useCallback((a: Actor, from: DOMRect, start = 0) => {
+  const enter = useCallback((a: Actor, from: DOMRect, start = 0, shown: HTMLImageElement | null = null) => {
     const href = `/parfums/${a.slug}`;
     if (still) { router.push(href); return; }
     if (busy.current) return;
@@ -46,7 +46,7 @@ export function StageProvider({ children }: { children: ReactNode }) {
     router.prefetch(href);
     void loadFrames(a.slug, "l").catch(() => {});
     const w = Math.min(window.innerHeight * 0.74, window.innerWidth * 0.88), h = (w * 5) / 6;
-    box.current = { w, h };
+    box.current = { w, h }; seed.current = shown;
     x.jump(from.left); y.jump(from.top); scale.jump(from.width / w); angle.jump(start);
     targets.current.delete(a.slug);
     setCue({ place: false, words: false, leaving: false });
@@ -62,7 +62,10 @@ export function StageProvider({ children }: { children: ReactNode }) {
       const moves = [animate(x, cx, t), animate(y, cy, t), animate(scale, 1, t), animate(angle, 360, { duration: 2.3, ease: [0.5, 0, 0.1, 1] })];
       if (veil.current) animate(veil.current, { opacity: [0, 1] }, { duration: 0.55, ease: "easeOut" });
       const pause = async (ms: number) => { const end = performance.now() + ms; while (performance.now() < end && !skip.current) await wait(30); };
-      await pause(420); setCue((c) => ({ ...c, place: true })); // 4. le lieu apparaît
+      await pause(420);
+      const photo = veil.current?.querySelector("img"), late = performance.now() + 2500; // sur un réseau lent, le lieu attend son image
+      while (photo && !(photo.complete && photo.naturalWidth) && performance.now() < late && !skip.current) await wait(40);
+      setCue((c) => ({ ...c, place: true })); // 4. le lieu apparaît
       await wait(160); router.push(href);
       await pause(520); setCue((c) => ({ ...c, words: true })); // 5. nom, heure, atmosphère
       await pause(1750);
@@ -106,7 +109,7 @@ export function StageProvider({ children }: { children: ReactNode }) {
             </RevealPhoto>
           </div>
           <div ref={node} className="absolute top-0 left-0 origin-top-left will-change-transform" style={{ width: box.current.w, height: box.current.h }}>
-            <Turntable slug={actor.slug} angle={angle} set="l" load alt="" sizes="74vh" priority />
+            <Turntable slug={actor.slug} angle={angle} set="l" load alt="" sizes="74vh" priority seed={seed.current} />
           </div>
           <div className={`wrap pointer-events-none absolute inset-x-0 bottom-[max(2rem,5vh)] flex items-end justify-between gap-6 text-fg transition-[opacity,translate] duration-700 ${cue.words ? "opacity-100" : "translate-y-4 opacity-0"}`} role="status">
             <p className="city text-[clamp(3rem,11vw,10rem)]">{actor.name}</p>
@@ -125,6 +128,7 @@ export function useEnter(a: Actor, bottle: RefObject<HTMLElement | null>, angle?
   return (e: MouseEvent) => {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || !bottle.current) return;
     e.preventDefault();
-    enter(a, bottle.current.getBoundingClientRect(), angle?.get() ?? 0);
+    const img = bottle.current.querySelector<HTMLImageElement>('[aria-hidden="false"] img') ?? bottle.current.querySelector("img");
+    enter(a, bottle.current.getBoundingClientRect(), angle?.get() ?? 0, img);
   };
 }
