@@ -163,7 +163,7 @@
 /* ------------------------------------------------ Film d'accueil */
 .split h2 { font-size: clamp(2.1rem, 1.3rem + 2vw, 3.2rem); }
 .home h1, .home h2, .page-head h1 { font-family: "Bodoni Moda Variable", Didot, Georgia, serif; font-optical-sizing: none; font-variation-settings: "opsz" 26; font-stretch: normal; font-weight: 460; letter-spacing: -.022em; line-height: 1; }
-.film { position: relative; height: 1400vh; background: #05080c; color: #fff; }
+.film { position: relative; height: 1700vh; background: #05080c; color: #fff; }
 .film-stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
 .film picture, .film canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .film img { width: 100%; height: 100%; object-fit: cover; }
@@ -187,7 +187,7 @@
 @keyframes fil { from { background-position: 0 100%; } to { background-position: 0 -100%; } }
 .film-bar { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 3px; background: var(--lampe); transform: scaleX(0); transform-origin: 0 50%; }
 @media (max-width: 860px), (orientation: portrait) {
-  .film { height: 1100vh; }
+  .film { height: 1350vh; }
   .film picture, .film canvas { height: 64%; }
   .film-stage::before { background: linear-gradient(to left, rgb(5 8 12 / .4), transparent 22%), linear-gradient(to bottom, rgb(5 8 12 / .5), transparent 16%, transparent 34%, #05080c 63.5%); }
   .film-text { bottom: 5.4rem; } .film-text li { gap: .85rem; }

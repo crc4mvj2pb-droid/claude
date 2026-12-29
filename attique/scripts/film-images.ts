@@ -8,10 +8,11 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, 
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-const TOTAL = 188, CUT = 44, STEP = 2, src = process.argv[2], out = "public/images", tmp = mkdtempSync(path.join(os.tmpdir(), "film-"));
+const TOTAL = 230, STEP = 2, src = process.argv[2], out = "public/images", tmp = mkdtempSync(path.join(os.tmpdir(), "film-"));
 const have = new Set(readdirSync(src).filter((f) => /^\d{3}\.png$/.test(f)).map((f) => parseInt(f, 10))), png = (n: number, d = src) => path.join(d, `${String(n).padStart(3, "0")}.png`);
 const all = path.join(tmp, "all"); mkdirSync(all);
-for (const [a, b] of [[0, CUT], [CUT, TOTAL]]) {
+{
+  const a = 0, b = TOTAL;
   // Suites régulières d'images disponibles : pas de 1 si possible, sinon de 2.
   for (let f = a; f < b;) {
     if (!have.has(f)) { f++; continue; }
@@ -34,6 +35,6 @@ for (const [dir, width, quality] of [["film", 1280, 72], ["film-s", 860, 62]] as
   rmSync(path.join(out, dir), { recursive: true, force: true }); mkdirSync(path.join(out, dir), { recursive: true });
   for (let i = 0; i < files.length; i += 8) await Promise.all(files.slice(i, i + 8).map((f) => sharp(path.join(all, f)).resize(width).webp({ quality, effort: 4 }).toFile(path.join(out, dir, f.replace("png", "webp")))));
 }
-writeFileSync("src/components/site/film.json", JSON.stringify({ total: (TOTAL - 1) * STEP + 1, cut: CUT * STEP, step: STEP, frames: files.map((f) => parseInt(f, 10)) }) + "\n");
+writeFileSync("src/components/site/film.json", JSON.stringify({ total: (TOTAL - 1) * STEP + 1, step: STEP, frames: files.map((f) => parseInt(f, 10)) }) + "\n");
 rmSync(tmp, { recursive: true, force: true });
 console.log(have.size, "images calculées,", files.length, "affichées");

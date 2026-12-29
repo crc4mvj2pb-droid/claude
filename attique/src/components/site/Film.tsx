@@ -2,27 +2,28 @@
 import { useEffect, useRef, useState } from "react";
 import data from "./film.json";
 
-const film: { total: number; cut: number; step: number; frames: number[] } = data;
+const film: { total: number; step: number; frames: number[] } = data;
 
 type Chapter = { at: number; label: string; a: string; b: string; text: string };
 /** `at` : première image du chapitre dans scripts/film.py. */
 const CHAPTERS: Chapter[] = [
   { at: 0, label: "Le plan", a: "Du plan", b: "à la porte d'entrée", text: "Importez votre plan. Voyez la maison se construire, puis entrez." },
   { at: 22, label: "La maquette", a: "Il prend", b: "du volume", text: "Murs, étages, ouvertures : la maquette sort de la feuille, à l'échelle." },
-  { at: 44, label: "Le terrain", a: "Posée sur", b: "votre terrain", text: "Chaque mur garde sa place et son épaisseur, en grandeur réelle." },
-  { at: 64, label: "La structure", a: "Les niveaux", b: "s'élèvent", text: "Un plan par étage. Hauteurs, ouvertures et cloisons suivent votre dessin." },
-  { at: 95, label: "Les murs", a: "Fermée,", b: "couverte", text: "Façades, menuiseries, toiture : essayez les matières jusqu'à trouver la vôtre." },
-  { at: 116, label: "La maison", a: "Votre maison,", b: "ce soir", text: "Le jardin, le bassin, la lumière de sept heures. Tournez autour librement." },
-  { at: 138, label: "La cuisine", a: "Bienvenue", b: "chez vous", text: "Passez la baie et marchez à hauteur d'œil, de pièce en pièce." },
-  { at: 163, label: "Le séjour", a: "Le séjour,", b: "plein sud", text: "Vérifiez les volumes, le soleil et la vue avant le premier coup de pelle." },
-  { at: 178, label: "La terrasse", a: "Et si c'était", b: "la vôtre ?", text: "Trois crédits offerts, sans carte bancaire." },
+  { at: 44, label: "Le terrain", a: "Elle prend", b: "racine", text: "Le terrain, les arbres, la lumière : la maquette quitte la table et passe en grandeur réelle." },
+  { at: 60, label: "La structure", a: "Sous la peau,", b: "l'ossature", text: "Hauteurs, ouvertures et cloisons suivent votre dessin, mur par mur." },
+  { at: 78, label: "Les murs", a: "Mur après mur,", b: "elle se construit", text: "Façades, menuiseries, toiture : essayez les matières jusqu'à trouver la vôtre." },
+  { at: 108, label: "La maison", a: "Votre maison,", b: "ce soir", text: "Le jardin, le bassin, la lumière de sept heures. Tournez autour librement." },
+  { at: 139, label: "L'entrée", a: "Entrez,", b: "c'est ouvert", text: "La baie coulisse. Vous marchez à hauteur d'œil." },
+  { at: 158, label: "La cuisine", a: "Bienvenue", b: "chez vous", text: "Avancez de pièce en pièce, au rythme de votre défilement." },
+  { at: 192, label: "Le séjour", a: "Le séjour,", b: "plein sud", text: "Vérifiez les volumes, le soleil et la vue avant le premier coup de pelle." },
+  { at: 216, label: "La terrasse", a: "Et si c'était", b: "la vôtre ?", text: "Trois crédits offerts, sans carte bancaire." },
 ];
-const LAST = film.total - 1, CUT = film.cut, STEP = film.step;
+const LAST = film.total - 1, STEP = film.step;
 for (const c of CHAPTERS) c.at *= STEP;
-// Le passage de la table au terrain est un fondu : on lui réserve une part du défilement.
-const A = 0.215, B = 0.25;
-const frameAt = (p: number) => (p < A ? (p / A) * (CUT - 1) : p < B ? CUT - 1 + (p - A) / (B - A) : CUT + ((p - B) / (1 - B)) * (LAST - CUT));
-const progressAt = (f: number) => (f < CUT ? (f / (CUT - 1)) * A : B + ((f - CUT) / (LAST - CUT)) * (1 - B));
+// Un seul plan, sans coupe : le défilement avance d'un pas régulier, un peu plus lent au départ, pour la maquette.
+const M = 74 * STEP, A = 0.36;
+const frameAt = (p: number) => (p < A ? (p / A) * M : M + ((p - A) / (1 - A)) * (LAST - M));
+const progressAt = (f: number) => (f < M ? (f / M) * A : A + ((f - M) / (LAST - M)) * (1 - A));
 
 /** Film Cycles piloté par le défilement, dessiné dans un canvas ; les images voisines sont fondues. */
 export function Film({ children }: { children: React.ReactNode }) {
@@ -35,10 +36,10 @@ export function Film({ children }: { children: React.ReactNode }) {
     const load = (i: number) => new Promise<void>((ok) => { if (images.has(i) || dead) return ok(); const im = new Image(); im.decoding = "async"; im.src = `/images/${dir}/${String(i).padStart(3, "0")}.webp`; im.onload = () => { (im.decode?.() ?? Promise.resolve()).catch(() => {}).then(() => { images.set(i, im); fresh++; ok(); }); }; im.onerror = () => { failed.add(i); ok(); }; });
     // D'abord une image sur seize sur tout le film, puis le détail autour de la position : rien n'est chargé pour rien.
     const start = async () => {
-      const coarse = [...new Set([0, ...list.filter((_, k) => k % 16 === 0), LAST])];
-      for (let k = 0; k < coarse.length && !dead; k += 8) await Promise.all(coarse.slice(k, k + 8).map(load));
+      const coarse = [...new Set([0, ...list.filter((_, k) => k % 8 === 0), LAST])];
+      for (let k = 0; k < coarse.length && !dead; k += 12) await Promise.all(coarse.slice(k, k + 12).map(load));
       while (!dead) {
-        const f = frameAt(Math.max(0, cur)), want = list.filter((i) => !images.has(i) && !failed.has(i) && i > f - 40 && i < f + 110).sort((a, b) => Math.abs(a - f - 12) - Math.abs(b - f - 12)).slice(0, 10);
+        const f = frameAt(Math.max(0, cur)), want = list.filter((i) => !images.has(i) && !failed.has(i) && i > f - 40 && i < f + 110).sort((a, b) => Math.abs(a - f - 12) - Math.abs(b - f - 12)).slice(0, 16);
         // Les images lointaines quittent la mémoire ; le cache du navigateur les rendra si l'on revient en arrière.
         for (const i of images.keys()) if (Math.abs(i - f) > 170 && !coarse.includes(i)) images.delete(i);
         if (want.length) await Promise.all(want.map(load)); else await new Promise((ok) => setTimeout(ok, 120));
@@ -60,8 +61,8 @@ export function Film({ children }: { children: React.ReactNode }) {
       if (key === last || (i < 0 && j < 0)) return;
       last = key;
       const lo = i < 0 ? j : i, hi = j < 0 ? i : j;
-      put(images.get(lo)!, 1);
-      if (hi !== lo) put(images.get(hi)!, (f - lo) / (hi - lo));
+      // Fondu réservé aux images voisines ; plus loin, il montrerait deux étapes à la fois.
+      if (hi - lo <= 2) { put(images.get(lo)!, 1); if (hi !== lo) put(images.get(hi)!, (f - lo) / (hi - lo)); } else put(images.get(f - lo < hi - f ? lo : hi)!, 1);
       if (!cv.classList.contains("on")) cv.classList.add("on");
     };
     size(); addEventListener("resize", size); void start(); draw();

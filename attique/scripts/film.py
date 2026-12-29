@@ -1,4 +1,4 @@
-"""Film d'accueil piloté au défilement : plan, tracé lumineux, maquette, chantier, maison, visite.
+"""Film d'accueil piloté au défilement, en un seul plan : plan, tracé lumineux, maquette, terrain, chantier, maison, visite.
 
 Usage : python scripts/film.py job.json image[,image…] [échelle %]     (images de 0 à TOTAL - 1)
 """
@@ -18,14 +18,15 @@ import shaders  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import film_decor as D  # noqa: E402
 
-TOTAL, CUT = 188, 44  # la table à dessin occupe les images 0 à CUT - 1
-SHIFT = CUT - 26  # le chantier et la visite sont minutés à partir de 26
+TOTAL = 230
+SHIFT = 18  # décalage entre les images et l'horloge des étapes d'après chantier
 job = json.load(open(sys.argv[1]))
 frames = [float(x) if "." in x else int(x) for x in sys.argv[2].split(",")]  # 150.5 : image intermédiaire
 trees = job["backdrop"].pop("trees")
 job["backdrop"]["trees"] = 0
 lib, cam = R.setup(job)
 scene = bpy.context.scene
+scene.render.use_persistent_data = min(frames) >= 107  # sinon les limites de construction ne sont pas relues d'une image à l'autre
 scene.render.resolution_percentage = int(sys.argv[3]) if len(sys.argv) > 3 else 100
 scene.cycles.adaptive_threshold = .06
 scene.cycles.transparent_max_bounces = 24
@@ -239,26 +240,131 @@ house = [o for o in objs if o.name.split("|")[0] in ("walls", "openings", "furni
 nature = [o for o in objs if o.name.split("|")[0] in ("tree", "ground", "loin", "rideau") or o.name.startswith(("rideau", "loin"))]
 base = {o.name: (o.location.copy(), o.scale.copy()) for o in objs}
 hidden = {o.name for o in objs if o.hide_render}
+bpy.context.view_layer.update()
+far = {o.name: math.hypot(o.matrix_world.translation.x - 8.5, o.matrix_world.translation.y + 6) for o in nature}
+lamps = {o.name: o.data.energy for o in studio if o.type == "LIGHT"}
 rooms = [(o, o.data.energy) for o in bpy.data.objects if o.type == "LIGHT" and o.name.startswith("Pièce")]
 grass = [o for o in objs if o.particle_systems]
 bg = scene.world.node_tree.nodes["Background"] if "Background" in scene.world.node_tree.nodes else next(q for q in scene.world.node_tree.nodes if q.type == "BACKGROUND")
 
-# Couche : (première image, dernière image) de son apparition.
-SHOW = {"walls|0": (74, 88), "slab|1": (76, 86), "walls|1": (80, 94), "roof|2": (84, 96), "openings|0": (88, 95), "openings|1": (91, 97), "floor|0": (44, 50), "floor|1": (80, 86), "furniture|0": (93, 97), "furniture|1": (93, 97), "site|0": (88, 100)}
+# ---------------------------------------------------------------- construction progressive
+# Chaque objet porte ses limites (repère monde) : visible sous « cz », à gauche de « cx », à droite de « ex ».
+def bound(names):
+    for m in {q.material for o in objs if o.name.split("|")[0] in names for q in o.material_slots if q.material}:
+        t = m.node_tree
+        out = next(q for q in t.nodes if q.type == "OUTPUT_MATERIAL" and q.is_active_output)
+        old = out.inputs["Surface"].links[0].from_socket
+        new = lambda k, op=None: (q := t.nodes.new("ShaderNode" + k), op and setattr(q, "operation", op))[0]  # noqa: E731
+        sep = new("SeparateXYZ")
+        t.links.new(new("NewGeometry").outputs["Position"], sep.inputs[0])
+        d = None
+        for name, axis, sign in (("cz", 2, 1), ("cx", 0, 1), ("ex", 0, -1)):
+            a = new("Attribute")
+            a.attribute_type, a.attribute_name = "OBJECT", name
+            q = new("Math", "SUBTRACT")
+            t.links.new(a.outputs["Fac"] if sign > 0 else sep.outputs[axis], q.inputs[0])
+            t.links.new(sep.outputs[axis] if sign > 0 else a.outputs["Fac"], q.inputs[1])
+            if d:
+                e = new("Math", "MINIMUM")
+                t.links.new(d, e.inputs[0])
+                t.links.new(q.outputs[0], e.inputs[1])
+                q = e
+            d = q.outputs[0]
+        edge, solid = new("Math", "LESS_THAN"), new("Math", "GREATER_THAN")
+        edge.inputs[1].default_value, solid.inputs[1].default_value = .05, 0
+        em, a, b = new("Emission"), new("MixShader"), new("MixShader")
+        em.inputs[0].default_value = (*shaders.lin("#FFD9A6")[:3], 1)
+        em.inputs[1].default_value = 7
+        for x, y in ((d, edge.inputs[0]), (d, solid.inputs[0]), (edge.outputs[0], a.inputs[0]), (old, a.inputs[1]), (em.outputs[0], a.inputs[2]), (solid.outputs[0], b.inputs[0]), (new("BsdfTransparent").outputs[0], b.inputs[1]), (a.outputs[0], b.inputs[2]), (b.outputs[0], out.inputs["Surface"])):
+            t.links.new(x, y)
 
-# Caméra : (image, position, cible, focale, exposition), repère du modèle (x, altitude, y du plan).
-DESK = [(0, (-6, 8, 29), (7.6, -1.5, 6), 32, -.1), (22, (-11.5, 11.5, 27.5), (8.2, 1.6, 4.8), 31, -.2), (CUT - 1, (-13, 12.5, 27), (8.2, 2.2, 4.4), 30, .1)]
+
+HOUSE = ("walls", "openings", "furniture", "slab", "floor", "roof", "site")
+building = min(frames) < 107
+if building:
+    bound((*HOUSE, "maquette", "ossature", "solives", "dalle"))
+
+
+def limit(o, **k):
+    for a, v in {"cz": 99.0, "cx": 99.0, "ex": -99.0, **k}.items():
+        o[a] = float(v)
+    o.update_tag()
+
+
+if building:
+    for o in objs:  # le feuillage du jardin et celui de la forêt partagent leurs matières
+        limit(o)
+span = {}
+for o in house:
+    q = [o.matrix_world @ Vector(c) for c in o.bound_box]
+    span[o.name] = {"cx": min(v.x for v in q), "cz": min(v.z for v in q)}
+
+# Couche : axe, première et dernière image, bornes parcourues.
+SHOW = {"floor|0": ("cx", 70, 80, -1, 18), "walls|0": ("cz", 74, 87, -.2, 3.4), "openings|0": ("cz", 82, 91, -.1, 2.9), "furniture|0": ("cz", 84, 94, -.1, 3.3),
+        "slab|1": ("cx", 83, 94, -2, 19), "floor|1": ("cx", 84, 94, -1, 18), "walls|1": ("cz", 86, 97, 2.8, 6.6), "openings|1": ("cz", 92, 99, 2.9, 6.2), "furniture|1": ("cz", 93, 100, 2.9, 6),
+        "roof|2": ("cx", 92, 104, 2, 17.5), "site|0": ("cx", 88, 106, -9, 26)}
+
+# Le terrain gagne depuis la maison : la terre, le pré puis chaque arbre apparaissent au passage du front.
+HEART = Vector((8.5, -6, 0))
+fronts = []
+for m in {q.material for o in objs if o.name.split("|")[0] in ("terre", "ground", "loin") for q in o.material_slots if q.material}:
+    t = m.node_tree
+    out = next(q for q in t.nodes if q.type == "OUTPUT_MATERIAL" and q.is_active_output)
+    old = out.inputs["Surface"].links[0].from_socket
+    geo, dst, no, ad, val = (t.nodes.new("ShaderNode" + k) for k in ("NewGeometry", "VectorMath", "TexNoise", "Math", "Value"))
+    dst.operation, dst.inputs[1].default_value = "DISTANCE", HEART
+    no.inputs["Scale"].default_value, no.inputs["Detail"].default_value = .22, 6
+    ad.operation, ad.inputs[1].default_value = "MULTIPLY_ADD", 9
+    df, solid, rim = (t.nodes.new("ShaderNodeMath") for _ in range(3))
+    df.operation, solid.operation, rim.operation = "SUBTRACT", "GREATER_THAN", "LESS_THAN"
+    solid.inputs[1].default_value, rim.inputs[1].default_value = 0, .35
+    em, a, b, tr = (t.nodes.new("ShaderNode" + k) for k in ("Emission", "MixShader", "MixShader", "BsdfTransparent"))
+    em.inputs[0].default_value = (*shaders.lin("#FFD9A6")[:3], 1)
+    for x, y in ((geo.outputs["Position"], dst.inputs[0]), (geo.outputs["Position"], no.inputs["Vector"]), (no.outputs[0], ad.inputs[0]), (dst.outputs["Value"], ad.inputs[2]), (val.outputs[0], df.inputs[0]), (ad.outputs[0], df.inputs[1]), (df.outputs[0], solid.inputs[0]), (df.outputs[0], rim.inputs[0]),
+                 (rim.outputs[0], a.inputs[0]), (old, a.inputs[1]), (em.outputs[0], a.inputs[2]), (solid.outputs[0], b.inputs[0]), (tr.outputs[0], b.inputs[1]), (a.outputs[0], b.inputs[2]), (b.outputs[0], out.inputs["Surface"])):
+        t.links.new(x, y)
+    fronts.append((val, em))
+
+
+# ---------------------------------------------------------------- baies coulissantes
+def sliding(x0, x1, dx, side):
+    """Rend mobile un vantail de la baie du séjour ; `side` : bord du vitrage fixe à reculer (0 : gauche, 1 : droite)."""
+    lib_o = {o.name.split("|")[2].split(".")[0]: o for o in house if o.name.startswith("openings|0|")}
+    glass = lib_o["glass"]
+    old, new_x = (x0, x1) if side == 0 else (x1, x0)
+    for v in glass.data.vertices:
+        w = glass.matrix_world @ v.co
+        if abs(w.x - old) < .02 and abs(w.y + 8.98) < .03:
+            w.x = new_x
+            v.co = glass.matrix_world.inverted() @ w
+    y, a, b = -8.9, x0 - .02, x1 + .03
+    fr = boxes("vantail|cadre", [((a, y, .06), (b, y, .06), .05, .06), ((a, y, 2.28), (b, y, 2.28), .05, .06), ((a + .025, y, .04), (a + .025, y, 2.3), .05, .05), ((b - .025, y, .04), (b - .025, y, 2.3), .05, .05)], lib_o["joinery-black"].material_slots[0].material)
+    gl_ = boxes("vantail|verre", [((a + .05, y, 1.17), (b - .05, y, 1.17), .012, 2.18)], glass.material_slots[0].material)
+    return [(fr, dx), (gl_, dx)]
+
+
+leaves = [(sliding(6.85, 8.53, 1.68, 0), 112, 119), (sliding(4.165, 5.65, -1.5, 1), 143, 152)]
+for q in [o for l in leaves for o, _ in l[0]]:
+    base[q.name] = (q.location.copy(), q.scale.copy())
+
+# Caméra : (image, position, cible, focale, exposition), repère du modèle (x, altitude, y du plan). Une seule trajectoire, sans coupe.
 KEYS = [
-    (26, (-13, 12.5, 27), (8.2, 2.2, 4.4), 30, -1.45), (46, (-14, 8.5, 25), (8.2, 2.0, 4.4), 30, -1.3), (70, (-10, 5.2, 27), (8.4, 3, 4), 30, -1.35), (100, (-2, 2.2, 27), (8.8, 3.4, 4), 28, -1.6),
-    (112, (4.5, 1.75, 21), (8.0, 2.1, 4), 26, -1.6), (121, (7.4, 1.6, 12.6), (6.6, 1.5, 3), 22, -1.6), (127, (7.65, 1.55, 8.6), (3.4, 1.3, 2.6), 20, -1.1),
-    (134, (5.7, 1.5, 5.6), (2.4, 1.15, 1.0), 19, -.8), (142, (3.3, 1.6, 4.75), (4.6, 1.05, -1.5), 18, -.7), (149, (1.3, 1.5, 4.1), (11, 1.15, 7.2), 18, -.55), (156, (4.2, 1.5, 4.9), (9.6, 1.1, 11.0), 19, -.9),
-    (161, (4.93, 1.5, 8.2), (5.4, 1.0, 17), 20, -1.6), (169, (7.2, 1.7, 12.7), (1.5, .3, 19.5), 21, -1.7),
+    (0, (-6, 8, 29), (7.6, -1.5, 6), 32, 0), (22, (-11.5, 11.5, 27.5), (8.2, 1.6, 4.8), 31, 0), (43, (-13, 12.5, 27), (8.2, 2.2, 4.4), 30, -1.45), (64, (-14, 8.5, 25), (8.2, 2.0, 4.4), 30, -1.3), (88, (-10, 5.2, 27), (8.4, 3, 4), 30, -1.35), (118, (-2, 2.2, 27), (8.8, 3.4, 4), 28, -1.6),
+    (130, (4.5, 1.75, 21), (8.0, 2.1, 4), 26, -1.6), (139, (7.4, 1.6, 12.6), (6.6, 1.5, 3), 22, -1.6), (145, (7.65, 1.55, 8.6), (3.4, 1.3, 2.6), 20, -1.1),
+    (152, (5.7, 1.5, 5.6), (2.4, 1.15, 1.0), 19, -.8), (160, (3.3, 1.6, 4.75), (4.6, 1.05, -1.5), 18, -.7), (167, (1.3, 1.5, 4.1), (11, 1.15, 7.2), 18, -.55), (174, (4.2, 1.5, 4.9), (9.6, 1.1, 11.0), 19, -.9),
+    (179, (4.93, 1.5, 8.2), (5.4, 1.0, 17), 20, -1.6), (187, (7.2, 1.7, 12.7), (1.5, .3, 19.5), 21, -1.7),
 ]
+# Dans la maison, l'horloge ralentit : on marche, on ne vole pas.
+clock, acc = [], 0.0
+for i in range(TOTAL * 2 + 2):
+    clock.append(acc)
+    acc += .5 * (1 - .45 * ease(i / 2, 128, 142))
+END = clock[(TOTAL - 1) * 2]
 
 
 def at(f, i):
     """Interpolation cubique monotone par morceaux (Catmull-Rom non uniforme), sans dépassement au raccord."""
-    ks = DESK if desk else KEYS
+    ks = KEYS
     j = max(0, min(len(ks) - 2, sum(1 for k in ks[1:] if k[0] <= f)))
     vec = lambda k: Vector(k[i]) if isinstance(k[i], tuple) else Vector((k[i], 0, 0))  # noqa: E731
     k0, k1 = ks[j], ks[j + 1]
@@ -270,87 +376,104 @@ def at(f, i):
 
 
 for frame in [q for q in frames if not os.path.exists(os.path.join(job["out"], f"{int(q):03d}{'_5' if q % 1 else ''}.png"))]:
-    desk = frame < CUT
-    f = frame if desk else frame - SHIFT
+    t = clock[int(frame * 2)] * (187 / END if frame > 142 else 1)
+    f = t - SHIFT
+    day = ease(t, 41, 60)  # du bureau à la lumière du soir
+    front = 5 + 245 * max(0, (t - 42) / 22) ** 2.2 if t > 42 else 0
+    expo = at(t, 4).x if t > 60 else (-.1 - .1 * ease(t, 0, 22) + .15 * ease(t, 22, 41)) * (1 - day) - 1.31 * day
+    out_gain = 2 ** (-1.31 - expo) * day if t < 60 else 1.0
     for o in studio:
-        o.hide_render = not desk
+        o.hide_render = t > 68
+        if o.type == "LIGHT":
+            o.data.energy = lamps[o.name] * (1 - day) * 2 ** (-.05 - expo) if t > 30 else lamps[o.name]
+            o.hide_render = day > .995
+        elif o.name.startswith(("regle", "crayon")):
+            o.location.z = -1.2 * ease(t, 46, 53)
+    bg.inputs["Strength"].default_value = out_gain
+    for v, em in fronts:
+        v.outputs[0].default_value = front if t < 68 else 1e6
+        em.inputs[1].default_value = 5 * 2 ** (-expo) * .6
     for o in nature:
-        o.hide_render = desk or o.name in hidden
-    bg.inputs["Strength"].default_value = 0 if desk else 1
+        ground = o.name.startswith(("ground", "loin"))
+        k = 1 if t > 70 or ground else ease(front, far[o.name], far[o.name] + 9 + far[o.name] * .35)
+        o.hide_render = t < 42 or k < .01 or o.name in hidden
+        if not ground:
+            o.scale = base[o.name][1] * max(k, .001)
     for o in house:
-        key = "|".join(o.name.split("|")[:2])
-        a, b = SHOW[key]
-        k = ease(f, a, b)
-        loc, sc = base[o.name]
-        o.hide_render = desk or k < .01
-        if key.startswith("walls") and k < 1:
-            z = job["levels"][int(key[-1])]["z"]
-            o.scale, o.location = (1, 1, max(k, .002)), (0, 0, z * (1 - k))
-        elif key == "roof|2":
-            o.scale, o.location = sc, loc + Vector((0, 0, (1 - k) * 3.5))
-        else:
-            o.scale, o.location = sc, loc
-    # Tracé lumineux : il s'élève de la feuille, puis s'efface quand la matière arrive.
-    up = ease(f, 4, 19) if desk else 1
-    # La maquette prend corps dans le tracé, suit le raccord jusqu'au terrain, puis redescend dans le sol.
+        ax, a, b, lo, hi = SHOW["|".join(o.name.split("|")[:2])]
+        k = ease(t, a, b)
+        lim = lo + (hi - lo) * k if k < 1 else 99
+        o.hide_render = t <= a or lim <= span[o.name][ax]
+        if building:
+            limit(o, **{ax: lim})
+    for vs, a, b in leaves:
+        for o, dx in vs:
+            o.location.x = dx * ease(f, a, b)
+            o.hide_render = t <= 82
+            if building:
+                limit(o, cz=-.1 + 3 * ease(t, 82, 91) if t < 91 else 99)
+    # La maquette prend corps dans le tracé, puis sa peau se retire de haut en bas et découvre l'ossature.
+    up = ease(t, 4, 19)
+    peel = 7.2 - 7.6 * ease(t, 58, 74)
     for part, li, o, m in clay:
         a, b = {"site": (18, 24), "walls": (20 + li * 5, 28 + li * 5), "openings": (26 + li * 4, 32 + li * 4), "slab": (25, 30), "roof": (31, 38)}[part]
         z = job["levels"][min(li, 1)]["z"] if part != "roof" else 5.8
-        if desk:
-            k = ease(f, a, b)
-            o.matrix_world = Matrix.Translation((0, 0, (1 - k) * 2.6)) @ m if part in ("roof", "slab") else Matrix.Translation((0, 0, z * (1 - k) - .25 * (1 - k))) @ Matrix.Diagonal((1, 1, max(k, .002), 1)) @ m
-            o.hide_render = k < .01
-        else:
-            k = 1 - ease(f, 27, 39)
-            o.matrix_world = Matrix.Translation((0, 0, -.12 * (1 - k))) @ Matrix.Diagonal((1, 1, max(k, .002), 1)) @ m
-            o.hide_render = k < .02
+        k = ease(t, a, b)
+        o.matrix_world = Matrix.Translation((0, 0, (1 - k) * 2.6)) @ m if part in ("roof", "slab") else Matrix.Translation((0, 0, z * (1 - k) - .25 * (1 - k))) @ Matrix.Diagonal((1, 1, max(k, .002), 1)) @ m
+        o.hide_render = k < .01 or t > (106 if part == "site" else 74)
+        if building:
+            limit(o, **({"ex": -9 + 35 * ease(t, 88, 106) if t > 88 else -99} if part == "site" else {"cz": peel if t > 58 else 99}))
     for i, o, m in clay_trees:
-        k = ease(f, 30 + i * .9, 37 + i * .9) if desk else 0
+        k = ease(t, 30 + i * .9, 37 + i * .9) * (1 - ease(t, 46 + i * .4, 54 + i * .4))
         o.hide_render = k < .01
         o.matrix_world = m @ Matrix.Scale(max(k, .001), 4)
-    glow.inputs["Strength"].default_value = (3.2 * ease(f, 3, 9) * (1 - .93 * ease(f, 26, 37))) if desk else 34 * ease(f, 26, 34) * (1 - ease(f, 50, 66))
+        if building:
+            limit(o)
+    glow.inputs["Strength"].default_value = 3.2 * ease(t, 3, 9) * (1 - .93 * ease(t, 26, 37)) * (1 - ease(t, 40, 50))
     for z, o in wire:
-        o.hide_render = (desk and f < 3) or f > 65
+        o.hide_render = t < 3 or t > 50
         o.scale, o.location = (1, 1, max(up, .003)), (0, 0, -.25 * (1 - up))
-    sheet_glow.inputs["Strength"].default_value = 1.6 - .9 * ease(f, 22, 36) if desk else 0
-    dirt.hide_render = desk or f > 103
+    sheet_glow.inputs["Strength"].default_value = (1.6 - .9 * ease(t, 22, 36)) * (1 - day)
+    dirt.hide_render = t < 42 or f > 103
     dirt_fade.outputs[0].default_value = 2.2 * ease(f, 88, 103)
-    slab.hide_render = desk or f < 38 or f > 88
-    slab.location.z = -.25 * (1 - ease(f, 37, 45))
-    for li, wi, z0, o in frame_groups:
-        s0 = (46 if li == 0 else 60) + wi * .8
-        k = ease(f, s0, s0 + 7)
-        o.hide_render = desk or k < .01 or f > 95
-        o.scale, o.location = (1, 1, max(k, .002)), (0, 0, z0 * (1 - k))
-    for i, o in enumerate(joists):
-        k = ease(f, (56, 70)[i], (62, 77)[i])
-        o.hide_render = desk or k < .01 or f > (84, 95)[i]
-        o.location.z = (1 - k) * 2.2
+    # Dalle, ossature et solives montent à l'abri de la maquette.
+    timber = -.2 + 6.8 * ease(t, 46, 57)
+    slab.hide_render = t < 46 or t > 106
+    for o in (slab, *joists, *(q[3] for q in frame_groups)):
+        if o is not slab:
+            o.hide_render = t < 46 or t > 106
+        if building:
+            limit(o, cz=timber if t < 57 else 99)
     for o in grass:
         o.modifiers[0].show_render = f > 89
         o.particle_systems[0].settings.hair_length = max(.001, job["grass"]["length"] * ease(f, 90, 104))
         o.show_instancer_for_render = True
+    inside = ease(f, 118, 128) * (1 - ease(f, 157, 164))
     for o, e in rooms:
         o.hide_render = f < 96
         o.data.energy = e * .5 * ease(f, 96, 108)
-    inside = ease(f, 118, 128) * (1 - ease(f, 157, 164))
-    mu.inputs[1].default_value = 0 if desk else .5 * (1 - inside * .75)
-    mx.inputs[7].default_value = (4.4, 2.75, 1.45, 1)
-    gl.inputs["Strength"].default_value = .2 if desk else .2
-    gl.inputs["Threshold"].default_value = 1.0 if desk else 14.0
+        o.data.color = (1, .68 + .1 * inside, .38 + .22 * inside)
+    mu.inputs[1].default_value = .5 * (1 - inside * .85) * day
+    gain = 2 ** (-1.31 - expo) if t < 60 else 1
+    mx.inputs[7].default_value = (4.4 * gain, 2.75 * gain, 1.45 * gain, 1)
+    gl.inputs["Strength"].default_value = .2
+    gl.inputs["Threshold"].default_value = 14.0 ** day
     gl.inputs["Size"].default_value = .55
-    pos, tgt = R.P(at(f, 1)), R.P(at(f, 2))
-    cam.location, cam.data.shift_y, cam.data.lens = pos, 0, at(f, 3).x
+    vs = scene.view_settings
+    vs.use_white_balance = inside > .001
+    vs.white_balance_temperature = 6500 - 2100 * inside
+    pos, tgt = R.P(at(t, 1)), R.P(at(t, 2))
+    cam.location, cam.data.shift_y, cam.data.lens = pos, 0, at(t, 3).x
     cam.data.clip_start = .05
     cam.rotation_euler = (tgt - pos).to_track_quat("-Z", "Y").to_euler()
-    cam.data.dof.use_dof = desk
+    cam.data.dof.use_dof = t < 60
     cam.data.dof.focus_distance = (R.P((8, 1, 6)) - pos).length
-    cam.data.dof.aperture_fstop = .018
-    scene.view_settings.exposure = at(f, 4).x
+    cam.data.dof.aperture_fstop = .018 * 60 ** ease(t, 40, 60)
+    vs.exposure = expo
     scene.cycles.adaptive_threshold = .1 if f > 118 else .06
-    scene.cycles.use_light_tree = f >= 118  # inutile dehors, où le soleil domine
+    scene.cycles.use_light_tree = t < 60 or f >= 118  # inutile dehors, où le soleil domine
     scene.cycles.seed = int(frame * 2)
-    scene.cycles.samples = 24 if 128 < f < 158 else 18
+    scene.cycles.samples = 26 if 124 < f < 158 else 18
     scene.render.filepath = os.path.join(job["out"], f"{int(frame):03d}{'_5' if frame % 1 else ''}.png")
     bpy.ops.render.render(write_still=True)
     print("IMAGE", frame, flush=True)
