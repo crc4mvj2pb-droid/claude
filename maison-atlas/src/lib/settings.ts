@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { db, orEmpty, settings } from "@/db";
+import { IS_PRODUCTION } from "./env";
 import { COMPANY_FIELDS, DEFAULTS, type SettingsMap } from "./settings-shape";
 
 export const getSettings = cache(async (): Promise<SettingsMap> => {
@@ -12,6 +13,13 @@ export const getSettings = cache(async (): Promise<SettingsMap> => {
 
 export async function saveSetting<K extends keyof SettingsMap>(key: K, value: SettingsMap[K]) {
   await db.insert(settings).values({ key, value }).onConflictDoUpdate({ target: settings.key, set: { value, updatedAt: new Date() } });
+}
+
+/** Les moteurs de recherche ne sont invités que si le site est en production ET que les mentions obligatoires sont complètes. */
+export async function indexable() {
+  if (!IS_PRODUCTION) return false;
+  const { company } = await getSettings();
+  return COMPANY_FIELDS.every((f) => !f.required || company[f.key].trim());
 }
 
 /** Ce qui manque encore pour encaisser de vraies commandes. */

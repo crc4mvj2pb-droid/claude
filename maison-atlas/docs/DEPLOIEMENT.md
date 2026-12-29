@@ -25,7 +25,7 @@ La préproduction existe : projet `maison-atlas-q8ip`. `netlify.toml` règle la 
 
 **Modifier le schéma.** `npm run db:generate`, puis copier le nouveau fichier SQL de `drizzle/` dans `netlify/database/migrations/` avec un préfixe horodaté plus récent que les précédents.
 
-**Accès.** Le réglage de visibilité se trouve dans Netlify, Project configuration > Access & security. En préproduction, le bandeau « Préproduction » est visible, l'indexation est interdite et les clés Stripe réelles sont refusées.
+**Accès.** Le réglage de visibilité se trouve dans Netlify, Project configuration > Access & security. En préproduction, le bandeau « Préproduction » est visible, l'indexation est interdite et les clés Stripe réelles sont refusées. En production, le bandeau disparaît, mais les moteurs de recherche restent écartés tant que les informations obligatoires de l'entreprise ne sont pas complètes.
 
 **Crédits.** La base et les mises en ligne consomment les crédits de l'équipe, partagés entre tous ses sites.
 
