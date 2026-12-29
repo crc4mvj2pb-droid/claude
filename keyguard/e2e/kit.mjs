@@ -16,8 +16,13 @@ export async function step(name, fn, page) {
   catch (e) { failed++; console.log('FAIL', name, '\n    ', e.message.split('\n').slice(0, 6).join('\n     ')); if (page && shots) await page.screenshot({ path: `${shots}/fail-${failed}.png` }).catch(() => {}); }
 }
 export const finish = () => { process.exitCode = failed ? 1 : 0; };
-/** `caret: 'initial'` : sinon Playwright ajoute un style à la page, que la CSP refuse dans WebKit. */
-export const shot = (p, n) => (shots ? p.screenshot({ path: `${shots}/${n}.png`, caret: 'initial' }) : undefined);
+/**
+ * Dans WebKit, Playwright ajoute un style à la page le temps d'une capture, et la CSP le refuse. Vérifié : sans capture,
+ * le même parcours n'en produit aucun. Seul ce message, et seulement à ce moment, est écarté.
+ */
+let capturing = 0;
+export const fromCapture = text => capturing > 0 && engine === 'webkit' && text.startsWith('Refused to apply a stylesheet because');
+export const shot = async (p, n) => { if (!shots) return; capturing++; try { await p.screenshot({ path: `${shots}/${n}.png` }); await p.waitForTimeout(100); } finally { capturing--; } };
 export const go = (p, page) => p.evaluate(x => { location.hash = x; }, page);
 
 /**
