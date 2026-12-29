@@ -94,8 +94,9 @@
   .st-panel .tabs { padding-right: 3.2rem; }
   .st-panel .tabs button { font-size: .86rem; }
   .render { grid-template-columns: 1fr; }
-  .sv { height: calc(100svh - 5.1rem); }
-  .sv-bar { left: 0; right: 0; bottom: 0; flex-direction: column; }
+  .sv { height: calc(100svh - 5.1rem); display: flex; flex-direction: column; }
+  .sv > .viewer { flex: 1; min-height: 0; height: auto; }
+  .sv-bar { position: static; flex-direction: column; }
   .sv-modes button { flex: 1; justify-content: center; }
   .sv-bar .slider { width: 100%; padding: .6rem var(--pad) .3rem; }
   .sv .st-levels { bottom: 8.5rem; }
