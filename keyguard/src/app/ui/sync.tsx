@@ -49,9 +49,9 @@ function EnableDialog({ onClose }: { onClose: () => void }) {
         try { await session.enableSync(url, key); session.toast('good', 'Synchronisation activée.'); onClose(); } catch (x) { setError(errorText(x)); setBusy(false); }
       }}>
         <div className="stack">
-          <p>Il vous faut un serveur KEYGUARD, à installer vous-même : la commande est dans le fichier README du projet. Il ne reçoit que des données déjà chiffrées.</p>
+          <p>Vos appareils passent par un serveur, qui ne reçoit que des données déjà chiffrées. Il demande une clé d’enregistrement, que seul son propriétaire peut vous donner.</p>
           <Field label="Adresse du serveur" hint={isExtension ? 'En https://, ou http://localhost pour un essai.' : 'Dans un navigateur, c’est forcément l’adresse qui sert cette page.'}>{id => <input id={id} value={url} readOnly={!isExtension} onChange={e => setUrl(e.target.value)} inputMode="url" />}</Field>
-          <Field label="Clé d’enregistrement" hint="Affichée au démarrage du serveur." error={error}>{id => <input id={id} className="mono" value={key} onChange={e => setKey(e.target.value)} autoComplete="off" />}</Field>
+          <Field label="Clé d’enregistrement" hint="Choisie à l’installation du serveur." error={error}>{id => <input id={id} className="mono" value={key} onChange={e => setKey(e.target.value)} autoComplete="off" />}</Field>
         </div>
         <footer><Button onClick={onClose}>Annuler</Button><Button kind="primary" type="submit" busy={busy} disabled={!url || !key}>Activer</Button></footer>
       </form>

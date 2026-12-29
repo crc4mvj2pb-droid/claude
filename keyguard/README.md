@@ -33,7 +33,7 @@ Au premier lancement : **Explorer la démo** (13 comptes fictifs, en mémoire) o
 | Rotation automatique **Matrix** et **Grafana** | **Réelle**, dans l'extension : vérifiée contre Synapse 1.167.1 et Grafana 11.4.0 |
 | Rotation automatique des comptes de la démo | **Simulée** : services fictifs |
 | Rotation des autres sites | **Guidée** : KEYGUARD prépare, vous changez sur le site, vous confirmez. L'extension remplit le formulaire de changement, sans jamais le valider |
-| Synchronisation entre appareils | Réelle, chiffrée de bout en bout, avec votre propre serveur |
+| Synchronisation entre appareils | Réelle, chiffrée de bout en bout, avec votre propre serveur ou sur Netlify |
 | Exclusion d'un appareil perdu (nouvelle clé de coffre) | Réelle, testée avec coupures réseau, fermeture et panne d'écriture |
 | Extension : remplissage au clic | Réel, testé dans Chromium ; non publiée sur les boutiques |
 | Surveillance des fuites : mots de passe et sites | Réelle, sans clé, par Have I Been Pwned |

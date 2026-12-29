@@ -4,8 +4,6 @@ import { connect, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error module JavaScript sans types
-import { createKeyguardServer } from '../server/keyguard-server.mjs';
 import { newSyncToken, remoteHeader } from '../src/core/sync/engine';
 import { rekey, settle } from '../src/core/sync/rekey';
 import { httpTransport, type SyncConfig, type SyncTransport } from '../src/core/sync/transport';
@@ -15,6 +13,7 @@ import { MemoryStorage } from '../src/core/vault/storage';
 import { Vault } from '../src/core/vault/vault';
 import { generatePassword, PRESETS } from '../src/core/generator';
 import { MASTER } from './helpers';
+import { DB, syncServer } from './server';
 
 const master = { type: 'master', password: MASTER } as const;
 const fresh = async () => { const s = new MemoryStorage(); return { s, ...(await Vault.create(s, MASTER)) }; };
@@ -37,10 +36,10 @@ describe('changements d’accès simultanés', () => {
   });
 
   it('changement de clé en attente du serveur : les accès ne bougent pas d’ici là', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'kg-')), server = createKeyguardServer({ dataDir: dir, registrationKey: 'k', webRoot: null });
+    const dir = await mkdtemp(join(tmpdir(), 'kg-')), server = await syncServer({ dataDir: dir, registrationKey: 'cle-de-test-locale', webRoot: null });
     server.listen(0, '127.0.0.1'); await once(server, 'listening');
     const { s, vault } = await fresh(), cfg: SyncConfig = { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, token: newSyncToken() };
-    await httpTransport(cfg, vault.header.vaultId).create(await remoteHeader(vault), 'k');
+    await httpTransport(cfg, vault.header.vaultId).create(await remoteHeader(vault), 'cle-de-test-locale');
     await vault.mutate(tx => { const x = tx.get('settings', 'settings'); x.sync = cfg; tx.put('settings', x); });
     let dead = false;
     const make = (c: SyncConfig, id: string): SyncTransport => {
@@ -68,8 +67,9 @@ describe('changements d’accès simultanés', () => {
   });
 });
 
-it('serveur : un inconnu est refusé avant d’avoir envoyé ses données', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'kg-')), server = createKeyguardServer({ dataDir: dir, registrationKey: 'k', webRoot: null });
+// Netlify reçoit la demande entière, 6 Mo au plus, avant d'appeler la fonction.
+it.skipIf(DB)('serveur : un inconnu est refusé avant d’avoir envoyé ses données', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'kg-')), server = await syncServer({ dataDir: dir, registrationKey: 'cle-de-test-locale', webRoot: null });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   for (const path of ['/changes', '/rekey', '']) {
     const c = connect((server.address() as AddressInfo).port, '127.0.0.1');

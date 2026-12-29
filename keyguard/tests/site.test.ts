@@ -21,6 +21,9 @@ describe('pages du site', () => {
     const csp = { 'Content-Security-Policy': "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'" };
     expect(siteFiles(full, csp)._headers).toContain("script-src https://coffre.example/assets/ 'wasm-unsafe-eval'"); expect(siteFiles(empty, csp)._headers).toContain("script-src 'self'");
   });
+  it('particulier anonyme sans contact : l’hébergeur suffit', () => {
+    const f = siteFiles({ ...full, publisher: { ...empty.publisher, anonymous: true } }, headers); expect(f['mentions-legales.html']).toContain('rester anonyme'); expect(f['mentions-legales.html']).toContain('2 rue Fictive'); expect(f['mentions-legales.html']).not.toContain('Contact');
+  });
   it('un particulier anonyme n’est pas nommé', () => {
     const f = siteFiles({ ...full, publisher: { ...full.publisher, name: 'Nom Caché', anonymous: true } }, headers);
     expect(JSON.stringify(f)).not.toContain('Nom Caché');

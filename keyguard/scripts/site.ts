@@ -9,7 +9,7 @@ export interface SiteConfig {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 /** Un particulier peut rester anonyme pour le public s'il nomme son hébergeur (loi française du 21 juin 2004). */
-export const hasLegal = (c: SiteConfig) => !!((c.publisher.name || c.publisher.anonymous) && c.publisher.contact && c.host.name && c.host.address);
+export const hasLegal = (c: SiteConfig) => !!((c.publisher.anonymous || (c.publisher.name && c.publisher.contact)) && c.host.name && c.host.address);
 const base = (c: SiteConfig) => c.url.replace(/\/+$/, '');
 
 export function headTags(c: SiteConfig) {
@@ -41,7 +41,7 @@ const privacy = (c: SiteConfig) => page('Confidentialité', `<p>KEYGUARD est con
 <ul><li><b>Ouvrir le site.</b> L’hébergeur${c.host.name ? ` (${esc(c.host.name)})` : ''} reçoit, comme pour tout site, votre adresse IP, l’heure et le type de navigateur.</li>
 <li><b>Analyser les fuites</b>, quand vous le demandez ou si vous activez l’analyse automatique. Le service <a href="https://haveibeenpwned.com/Privacy">Have I Been Pwned</a> reçoit les cinq premiers caractères de l’empreinte SHA-1 de chaque mot de passe. Ils ne permettent pas de le retrouver. Le mot de passe ne part jamais. KEYGUARD y télécharge aussi la liste publique des sites touchés. Ce service voit alors votre adresse IP.</li>
 <li><b>Vérifier vos adresses e-mail</b>, seulement si vous l’acceptez et si une clé Have I Been Pwned est configurée. Selon l’abonnement, un fragment d’empreinte ou l’adresse complète part vers ce service.</li>
-<li><b>Synchroniser</b>, seulement si vous l’activez avec un serveur. Il reçoit des données chiffrées qu’il ne peut pas lire, leur taille et leurs dates.</li>
+<li><b>Synchroniser</b>, seulement si vous l’activez, avec la clé donnée par le propriétaire du serveur. Il reçoit des données chiffrées qu’il ne peut pas lire, leur taille et leurs dates.</li>
 <li><b>Renouveler un mot de passe</b> avec l’extension. Elle contacte le site du compte concerné, après votre autorisation pour ce site.</li></ul>
 <h2>L’extension de navigateur</h2>
 <p>Elle n’a accès à aucun site par défaut. Elle agit sur l’onglet ouvert quand vous cliquez sur son icône, pour remplir un formulaire. Elle ne lit pas votre historique, ne transmet rien à l’éditeur et ne vend aucune donnée.</p>
@@ -51,13 +51,16 @@ const privacy = (c: SiteConfig) => page('Confidentialité', `<p>KEYGUARD est con
 <h2>Limite importante</h2><p>KEYGUARD n’a pas encore fait l’objet d’un audit de sécurité indépendant.</p>
 ${c.publisher.contact ? `<h2>Contact</h2><p>${contact(c)}</p>` : ''}`);
 
-const legal = (c: SiteConfig) => page('Mentions légales', `<h2>Éditeur</h2><p>${c.publisher.anonymous ? 'Ce site est édité à titre non professionnel par un particulier, qui a choisi de rester anonyme. Son identité est connue de l’hébergeur.' : `${esc(c.publisher.name)}${c.publisher.address ? `<br>${esc(c.publisher.address)}` : ''}`}<br>Contact : ${contact(c)}</p>
+const legal = (c: SiteConfig) => page('Mentions légales', `<h2>Éditeur</h2><p>${c.publisher.anonymous ? 'Ce site est édité à titre non professionnel par un particulier, qui a choisi de rester anonyme, comme la loi le permet. L’hébergeur est indiqué ci-dessous.' : `${esc(c.publisher.name)}${c.publisher.address ? `<br>${esc(c.publisher.address)}` : ''}`}${c.publisher.contact && `<br>Contact : ${contact(c)}`}</p>
 <h2>Hébergeur</h2><p>${[c.host.name, c.host.address, c.host.phone].filter(Boolean).map(esc).join('<br>')}</p>
 <h2>Responsabilité</h2><p>KEYGUARD est fourni en l’état, sans garantie, et n’a pas été audité par un tiers. Gardez une sauvegarde de votre coffre et notez votre code de récupération : personne ne peut les reconstituer.</p>
 <h2>Marques</h2><p>Les services cités appartiennent à leurs propriétaires et ne sont pas partenaires de KEYGUARD. Les comptes et services de la démo sont fictifs.</p>`);
 
 const root = new URL('../node_modules/', import.meta.url);
 const mit = (who: string) => `MIT License\n\nCopyright (c) ${who}\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
+
+/** Jamais livrées au navigateur. */
+const SERVER_ONLY = new Set(['@netlify/database']);
 
 /** Toutes les dépendances embarquées, et celles qu'elles entraînent, avec leur texte de licence. */
 export function licences(): string {
@@ -75,7 +78,7 @@ export function licences(): string {
     Object.keys(p.dependencies ?? {}).forEach(visit);
   };
   const own = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { dependencies: Record<string, string> };
-  Object.keys(own.dependencies).forEach(visit);
+  Object.keys(own.dependencies).filter(n => !SERVER_ONLY.has(n)).forEach(visit);
   return `KEYGUARD utilise les logiciels et polices ci-dessous. Merci à leurs auteurs.\n\n${[...seen.values()].join(`\n\n${'='.repeat(78)}\n\n`)}\n`;
 }
 

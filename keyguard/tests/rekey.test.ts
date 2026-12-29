@@ -1,10 +1,8 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-// @ts-expect-error module JavaScript sans types
-import { createKeyguardServer } from '../server/keyguard-server.mjs';
 import { KeyguardError } from '../src/core/errors';
 import { loadStrength } from '../src/core/security/strength';
 import { newSyncToken, pair, pairingCode, remoteHeader, SyncEngine } from '../src/core/sync/engine';
@@ -14,12 +12,13 @@ import { AccountService } from '../src/core/vault/accounts';
 import { MemoryStorage } from '../src/core/vault/storage';
 import { Vault } from '../src/core/vault/vault';
 import { MASTER } from './helpers';
+import { rawVault, syncServer } from './server';
 
 let dir: string, url: string, server: import('node:http').Server;
 beforeAll(async () => {
   await loadStrength();
   dir = await mkdtemp(join(tmpdir(), 'kg-'));
-  server = createKeyguardServer({ dataDir: dir, registrationKey: 'k', webRoot: null });
+  server = await syncServer({ dataDir: dir, registrationKey: 'cle-de-test-locale', webRoot: null });
   await new Promise<void>(ok => server.listen(0, '127.0.0.1', ok));
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -35,7 +34,7 @@ const wrap = (storage: MemoryStorage, vault: Vault) => ({
 async function start() {
   const s = new MemoryStorage(), { vault, recoveryCode } = await Vault.create(s, MASTER);
   const cfg: SyncConfig = { url, token: newSyncToken() };
-  await httpTransport(cfg, vault.header.vaultId).create(await remoteHeader(vault), 'k');
+  await httpTransport(cfg, vault.header.vaultId).create(await remoteHeader(vault), 'cle-de-test-locale');
   await vault.mutate(tx => { const x = tx.get('settings', 'settings'); x.sync = cfg; tx.put('settings', x); });
   const a = wrap(s, vault), { id } = await a.service.add({ ...input, password: 'secret-un' });
   await a.sync();
@@ -57,7 +56,7 @@ describe('changement de clé du coffre', () => {
     await a.service.update(id, { ...input, password: 'secret-deux' }); await a.sync();
     await expect(b.sync()).rejects.toMatchObject({ code: 'sync_refused' });
     expect(b.get(id)).toBe('secret-un'); // il garde ce qu'il avait, rien de plus
-    const file = await readFile(join(dir, `${vid}.json`), 'utf8');
+    const file = await rawVault(dir, vid);
     for (const x of [cfg.token, a.vault.settings.sync!.token, 'secret-', ...Object.values(old.wraps).flatMap(w => (w ? [w.ct] : []))]) expect(file).not.toContain(x);
     // Avec l'ancienne clé, les nouveaux enregistrements sont illisibles.
     const thief = new MemoryStorage(); await thief.write({ header: old, put: await a.storage.readAll() });

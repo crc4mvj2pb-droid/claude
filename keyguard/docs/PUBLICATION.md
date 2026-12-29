@@ -20,7 +20,9 @@ Puis `npm run package` et `npm run release:check`. Le contrôle dit ce qui manqu
 
 Choisissez l'adresse définitive avant d'accueillir du monde : un coffre est attaché à l'adresse où il a été créé. En changer oblige chacun à passer par une sauvegarde.
 
-Sur un hébergement statique, tout fonctionne sauf la synchronisation et la vérification des adresses e-mail, qui demandent le serveur ci-dessous.
+**Synchronisation sur Netlify.** `netlify/functions/sync.mjs` garde les coffres chiffrés dans une base Netlify Database, créée au premier envoi. Elle reste fermée tant que la variable `KEYGUARD_REGISTRATION_KEY` (16 caractères au moins) n'existe pas dans *Project configuration → Environment variables*. Qui connaît cette clé peut créer un coffre sur votre compte : gardez-la pour vous. `KEYGUARD_HIBP_KEY`, facultative, active la vérification des adresses e-mail. Republiez après chaque changement de variable. Limites : 6 Mo par échange, 100 demandes par minute et par adresse ; la base consomme les crédits du compte quand un appareil est ouvert.
+
+Sur un autre hébergement statique, tout fonctionne sauf la synchronisation et la vérification des adresses e-mail, qui demandent le serveur ci-dessous.
 
 ## 3. Le serveur de synchronisation (facultatif)
 

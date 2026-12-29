@@ -1,10 +1,8 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-// @ts-expect-error module JavaScript sans types
-import { createKeyguardServer } from '../server/keyguard-server.mjs';
 import { generatePassword, PRESETS } from '../src/core/generator';
 import { ConnectorRegistry } from '../src/core/rotation/connector';
 import { RotationEngine } from '../src/core/rotation/engine';
@@ -17,13 +15,14 @@ import { secretsOf } from '../src/core/vault/guard';
 import { MemoryStorage } from '../src/core/vault/storage';
 import { Vault } from '../src/core/vault/vault';
 import { fake, MASTER } from './helpers';
+import { rawVault, syncServer } from './server';
 
 let dir: string, url: string, server: import('node:http').Server;
 const KEY = 'cle-enregistrement-de-test';
 beforeAll(async () => {
   await loadStrength();
   dir = await mkdtemp(join(tmpdir(), 'kg-'));
-  server = createKeyguardServer({ dataDir: dir, registrationKey: KEY, webRoot: null });
+  server = await syncServer({ dataDir: dir, registrationKey: KEY, webRoot: null });
   await new Promise<void>(ok => server.listen(0, '127.0.0.1', ok));
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -71,12 +70,25 @@ describe('synchronisation', () => {
   it('le serveur ne stocke rien de lisible et refuse les inconnus', async () => {
     const { all: [a], get, cfg } = await devices(1);
     const vid = a!.vault.header.vaultId;
-    const raw = await readFile(join(dir, `${vid}.json`), 'utf8');
+    const raw = await rawVault(dir, vid);
     for (const s of [get(0).current.value, MASTER, cfg.token, 's.example', '"Service"']) expect(raw).not.toContain(s);
     expect((await readdir(dir)).filter(f => f.endsWith('.tmp'))).toEqual([]);
     await expect(httpTransport({ url, token: newSyncToken() }, vid).pull(0)).rejects.toMatchObject({ code: 'sync_refused' });
     await expect(httpTransport(cfg, crypto.randomUUID()).create(await remoteHeader(a!.vault), 'mauvaise')).rejects.toMatchObject({ code: 'sync_refused' });
     await expect(httpTransport({ url: 'http://127.0.0.1:1', token: cfg.token }, vid).pull(0)).rejects.toMatchObject({ code: 'sync_unreachable' });
+  });
+
+  it('écritures simultanées : aucune perdue, un seul gagnant par élément', async () => {
+    const { all: [a], cfg } = await devices(1);
+    const vid = a!.vault.header.vaultId, t = httpTransport(cfg, vid), rec = (id: string, n: number) => ({ key: `accounts/${id}`, collection: 'accounts' as const, id, rev: n, updatedAt: n, iv: 'aa', ct: `c${n}` });
+    const same = await Promise.all(Array.from({ length: 12 }, (_, n) => t.push({ changes: [{ key: 'accounts/meme', baseSeq: 0, record: rec('meme', n) }] })));
+    expect(same.filter(r => r.accepted.length === 1)).toHaveLength(1); expect(same.filter(r => r.conflicts.length === 1)).toHaveLength(11);
+    await Promise.all(Array.from({ length: 12 }, (_, n) => t.push({ changes: [{ key: `accounts/e${n}`, baseSeq: 0, record: rec(`e${n}`, n) }] })));
+    const { changes } = await t.pull(0); expect(changes.filter(c => /^accounts\/e\d+$/.test(c.key))).toHaveLength(12);
+    expect(new Set(changes.map(c => c.seq)).size).toBe(changes.length);
+    // Deux créations du même coffre au même instant : une seule réussit.
+    const id = crypto.randomUUID(), h = { ...(await remoteHeader(a!.vault)) }; h.value = { ...h.value, vaultId: id };
+    const made = await Promise.allSettled([1, 2, 3].map(() => httpTransport(cfg, id).create(h, KEY))); expect(made.filter(m => m.status === 'fulfilled')).toHaveLength(1);
   });
 
   it('un appareil en retard (simple favori) ne gêne pas une rotation prouvée ailleurs', async () => {

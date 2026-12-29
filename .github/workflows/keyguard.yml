@@ -8,6 +8,12 @@ jobs:
   verifier:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      base:
+        image: postgres:17-alpine
+        env: { POSTGRES_HOST_AUTH_METHOD: trust }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 15
     defaults:
       run:
         working-directory: keyguard
@@ -17,6 +23,8 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: keyguard/package-lock.json }
       - run: npm ci
       - run: npm test
+      - run: npx vitest run tests/sync.test.ts tests/rekey.test.ts tests/keys.test.ts
+        env: { KEYGUARD_TEST_DB: 'postgres://postgres@127.0.0.1:5432/postgres' }
       - run: npm run build
       - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: npm run e2e

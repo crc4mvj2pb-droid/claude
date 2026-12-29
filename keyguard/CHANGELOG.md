@@ -9,6 +9,8 @@
 - Écran de secours en cas d'erreur d'affichage ou de navigateur sans chiffrement.
 - Serveur : image Docker, HTTPS automatique avec Caddy, contrôle de santé, arrêt propre, clé d'enregistrement de 16 caractères au minimum.
 - Paquets reproductibles de l'extension et du site, avec empreintes ; textes et images pour les boutiques.
+- Synchronisation possible sur Netlify, dans une base de données, réservée au détenteur de la clé d'enregistrement.
+- Les scripts ajoutés à la page par l'hébergeur sont bloqués.
 - Test permanent : un coffre créé avec la 0.6 s'ouvre toujours.
 
 ## 0.6.0
