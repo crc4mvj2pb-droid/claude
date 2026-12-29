@@ -14,7 +14,7 @@ def tint(path, slug=None):
     for _ in range(3):
         f = np.dstack([cv2.bilateralFilter(f[..., i].copy(), 9, 0.10, 4) for i in range(4)])
     m = ((al > 0.02) & (al < 0.97)).astype(np.float32); m = cv2.erode(m[..., 0], np.ones((2, 2)))[..., None]
-    o = f * m + pre * (1 - m)
+    o = cv2.GaussianBlur(f * m + pre * (1 - m), (3, 3), 0.6)  # contours adoucis
     rgb = np.where(o[..., 3:] > 1e-3, o[..., :3] / np.maximum(o[..., 3:], 1e-3), 0)
     return Image.fromarray((np.clip(np.dstack([rgb, o[..., 3:]]), 0, 1) * 255 + .5).astype(np.uint8), "RGBA")
 

@@ -25,6 +25,6 @@ export default async function Commande({ params, searchParams }: { params: Promi
       intro={<><p>{o.status === "pending" ? "Nous attendons la réponse de votre banque. Cette page se met à jour seule." : o.status === "cancelled" ? "Le paiement n'a pas abouti. Rien n'a été débité." : <>Commande <strong className="num font-semibold">{o.number}</strong>. {STATUS[o.status]}. La confirmation est adressée à {o.email}.</>}</p>{!o.livemode && paid && <p className="mt-4 border-l-2 border-current pl-4 text-lg">Commande de test : aucun montant n'a été débité.</p>}</>}>
       {o.status === "pending" && <AutoRefresh />}
       <OrderView o={o} items={items} />
-      <p className="mt-14"><Link href={o.status === "cancelled" ? "/panier" : "/collection"} className="link">{o.status === "cancelled" ? "Revenir au panier" : "Revenir à la collection"}</Link></p>
+      <p className="mt-14 flex flex-wrap gap-x-8 gap-y-3"><Link href={o.status === "cancelled" ? "/panier" : "/collection"} className="link">{o.status === "cancelled" ? "Revenir au panier" : "Revenir à la collection"}</Link>{["shipped", "delivered", "paid", "preparing"].includes(o.status) && <Link href={`/retractation?commande=${o.number}`} className="link">Renoncer au contrat ici</Link>}</p>
     </Page>);
 }

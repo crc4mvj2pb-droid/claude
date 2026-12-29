@@ -3,7 +3,7 @@ import { getSettings } from "@/lib/settings";
 import { listProducts } from "@/lib/catalog";
 import { ConsentButton } from "./consent";
 
-const HELP = [["/faq", "Questions fréquentes"], ["/contact", "Contact"], ["/livraison", "Livraison"], ["/retours", "Retours"], ["/compte", "Compte client"]] as const;
+const HELP = [["/faq", "Questions fréquentes"], ["/contact", "Contact"], ["/livraison", "Livraison"], ["/retours", "Retours"], ["/retractation", "Renoncer au contrat ici"], ["/compte", "Compte client"]] as const;
 const LEGAL = [["/mentions-legales", "Mentions légales"], ["/cgv", "Conditions de vente"], ["/confidentialite", "Confidentialité"], ["/credits", "Crédits photographiques"]] as const;
 export async function Footer() {
   const [s, ps] = await Promise.all([getSettings(), listProducts()]);

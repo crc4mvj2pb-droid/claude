@@ -13,7 +13,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <main id="contenu" className="flex-1">{children}</main>
       <Footer />
       <Consent />
-      {!IS_PRODUCTION && <p className="pointer-events-none fixed right-0 bottom-0 z-[60] bg-ink/85 px-3 py-1 text-sm text-ivory">Préproduction</p>}
+      {!IS_PRODUCTION && <aside aria-label="Environnement" className="pointer-events-none fixed right-0 bottom-0 z-[60] bg-ink/85 px-3 py-1 text-sm text-ivory">Préproduction</aside>}
     </StageProvider></CartProvider>
   );
 }

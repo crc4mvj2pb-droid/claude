@@ -2,7 +2,7 @@ import "server-only";
 import { randomInt } from "node:crypto";
 import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import type Stripe from "stripe";
-import { cartItems, carts, db, orderItems, orders, products, promoCodes, shippingRates, variants, type Address, type Order, type Tx } from "@/db";
+import { cartItems, carts, db, orderItems, orders, passwordResets, products, promoCodes, rateLimits, sessions, shippingRates, variants, type Address, type Order, type Tx } from "@/db";
 import { orderPaidMail, orderUrl } from "./email";
 import { SITE_URL, STRIPE_LIVE } from "./env";
 import { promoError, totals } from "./money";
@@ -130,5 +130,8 @@ export async function reconcile() {
     try { if (o.stripeSessionId) await syncOrder(o); else await releaseOrder(o.id); } catch { failed++; }
   }
   const after = stale.length ? await db.select({ id: orders.id }).from(orders).where(and(inArray(orders.id, stale.map((s) => s.id)), eq(orders.status, "pending"))) : [];
+  // Rien n'est gardé plus longtemps que nécessaire.
+  const now = new Date();
+  await Promise.all([db.delete(rateLimits).where(lt(rateLimits.resetAt, now)), db.delete(sessions).where(lt(sessions.expiresAt, now)), db.delete(passwordResets).where(lt(passwordResets.expiresAt, now)), db.delete(carts).where(lt(carts.updatedAt, new Date(now.getTime() - 60 * 864e5)))]);
   return { checked: stale.length, stillPending: after.length, failed };
 }

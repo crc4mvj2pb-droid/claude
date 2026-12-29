@@ -32,3 +32,19 @@ export async function contact(_: FormState, fd: FormData): Promise<FormState> {
   if (to) await sendMail({ to, subject: `Contact : ${p.data.subject}`, title: esc(p.data.subject), body: `<p>${esc(p.data.name)}, ${esc(p.data.email)}</p><p>${esc(p.data.body).replace(/\n/g, "<br>")}</p>` });
   return ok;
 }
+
+const withdrawal = z.object({ name: z.string().trim().min(1, "Indiquez votre nom.").max(120), email, number: z.string().trim().toUpperCase().regex(/^MA-[A-Z0-9]{8}$/, "Numéro attendu, par exemple MA-7K2PXR4T. Il figure dans votre email de confirmation."), scope: z.string().trim().max(400).default("") });
+/** Droit de rétractation en ligne : une étape de saisie, une étape de confirmation, un accusé de réception daté. */
+export async function withdraw(_: FormState, fd: FormData): Promise<FormState> {
+  const p = parse(withdrawal, fd);
+  if (p.state) return p.state;
+  const d = p.data;
+  if (fd.get("step") !== "confirm") return { values: { ...d, ready: "1" } };
+  if (!(await allow("withdraw", 5, 3600))) return { message: TOO_MANY };
+  const when = new Date().toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "medium", timeZone: "Europe/Paris" }), what = d.scope || "toute la commande";
+  await db.insert(messages).values({ name: d.name, email: d.email, subject: `RÉTRACTATION ${d.number}`, body: `Déclaration de rétractation reçue le ${when} (heure de Paris).\nCommande : ${d.number}\nPorte sur : ${what}` });
+  const sent = await sendMail({ to: d.email, subject: `Rétractation reçue, commande ${d.number}`, title: "Votre rétractation est enregistrée.", body: `<p>Nous avons reçu votre déclaration le <strong>${when}</strong> (heure de Paris).</p><p>Commande : <strong>${esc(d.number)}</strong><br>Nom : ${esc(d.name)}<br>Porte sur : ${esc(what)}</p><p>Nous vous indiquons la suite par email. Conservez ce message.</p>` });
+  const to = (await getSettings()).company.email;
+  if (to) await sendMail({ to, subject: `Rétractation ${d.number}`, title: `Rétractation ${esc(d.number)}`, body: `<p>${esc(d.name)}, ${esc(d.email)}, le ${when}. Porte sur : ${esc(what)}</p>` });
+  return { ok: true, message: `Votre rétractation pour la commande ${d.number} est enregistrée, le ${when}. ${sent ? "Un accusé de réception vous est envoyé par email." : "L'accusé de réception par email n'a pas pu partir : conservez une copie de cette page."}` };
+}

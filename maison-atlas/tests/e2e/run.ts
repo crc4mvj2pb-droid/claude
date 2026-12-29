@@ -60,6 +60,10 @@ const achat = async () => {
     assert.equal((await stripe.emit("checkout.session.completed", s, "whsec_pirate")).status, 400); assert.equal((await stripe.emit("checkout.session.completed", s)).status, 200); assert.equal((await stripe.emit("checkout.session.expired", s)).status, 200);
     assert.equal(await stock("MA-001-50"), before); assert.equal(smtp.mails.length, n); assert.equal((await sql`select status from orders where number=${number}`)[0]!.status, "paid");
   });
+  await test("rétractation : deux étapes, accusé de réception daté", async () => {
+    await p.goto(`${SITE}/retractation?commande=${number}`); await p.getByLabel("Nom", { exact: true }).fill("Ana Test"); await p.getByLabel("Email", { exact: true }).fill("ana@example.test"); await p.getByRole("button", { name: "Continuer" }).click(); assert.equal((await sql`select 1 from messages where subject like 'RÉTRACTATION%'`).length, 0);
+    await p.getByRole("button", { name: "Confirmer la rétractation" }).click(); await see(p, /est enregistrée/); assert.equal((await sql`select 1 from messages where subject like ${"%" + number}`).length, 1); assert.ok(smtp.mails.some((m) => /R=C3=A9tractation|Rétractation|rétractation/.test(m) && m.includes(number) && m.includes("heure de Paris")));
+  });
   return number;
 };
 const incidents = async () => {

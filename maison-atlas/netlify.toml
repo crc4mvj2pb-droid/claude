@@ -1,0 +1,6 @@
+# Dans Netlify : Site configuration > Build settings > Base directory = maison-atlas
+[build]
+  command = "npm run db:migrate && npm run build"
+  publish = ".next"
+[build.environment]
+  NODE_VERSION = "22"

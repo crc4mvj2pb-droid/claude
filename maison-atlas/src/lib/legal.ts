@@ -47,7 +47,7 @@ Les zones, tarifs et délais sont précisés dans la [politique de livraison](/l
 
 ## 7. Droit de rétractation
 
-L'acheteur dispose de quatorze jours à compter de la réception pour se rétracter, sans motif, dans les conditions de la [politique de retour](/retours). Conformément à l'article L221-28 du Code de la consommation, ce droit peut être exclu pour les biens descellés après la livraison et ne pouvant être renvoyés pour des raisons d'hygiène ou de protection de la santé.
+L'acheteur dispose de quatorze jours à compter de la réception pour se rétracter, sans motif, depuis la [page de rétractation](/retractation) ou par tout autre moyen, dans les conditions de la [politique de retour](/retours). Conformément à l'article L221-28 du Code de la consommation, ce droit peut être exclu pour les biens descellés après la livraison et ne pouvant être renvoyés pour des raisons d'hygiène ou de protection de la santé.
 
 ## 8. Garanties légales
 
@@ -98,7 +98,7 @@ Un parfum contient de l'alcool et relève de règles de transport particulières
 
 ## Comment faire
 
-Écrivez-nous à {{email}} avec votre numéro de commande, puis renvoyez le colis dans les quatorze jours suivants à : {{returnAddress}}.
+Remplissez la [déclaration de rétractation en ligne](/retractation), ou écrivez-nous à {{email}} avec votre numéro de commande. Renvoyez ensuite le colis dans les quatorze jours suivants à : {{returnAddress}}.
 
 ## Flacon descellé
 
