@@ -1,0 +1,23 @@
+# cp .env.example .env, remplissez-le, puis : docker compose up -d
+services:
+  keyguard:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      KEYGUARD_REGISTRATION_KEY: ${KEYGUARD_REGISTRATION_KEY:?à remplir dans .env}
+      KEYGUARD_HIBP_KEY: ${KEYGUARD_HIBP_KEY:-}
+    volumes: ['coffres:/data']
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [keyguard]
+    ports: ['80:80', '443:443']
+    environment:
+      KEYGUARD_DOMAIN: ${KEYGUARD_DOMAIN:?à remplir dans .env}
+    volumes: ['./Caddyfile:/etc/caddy/Caddyfile:ro', 'certificats:/data']
+volumes:
+  coffres:
+  certificats:

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { chromium, finish, go, startServer, step } from './kit.mjs';
 
 const axe = await readFile(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
-const stop = await startServer(8797, await mkdtemp(join(tmpdir(), 'kg-e2e-')), 'k');
+const stop = await startServer(8797, await mkdtemp(join(tmpdir(), 'kg-e2e-')), 'cle-de-test-locale');
 const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' }), p = await c.newPage(); c.setDefaultTimeout(12000);
 await c.route(/pwnedpasswords\.com|haveibeenpwned\.com/, r => r.abort());
 const check = name => step(name, async () => {
@@ -18,6 +18,8 @@ const check = name => step(name, async () => {
   if (doubt.length && process.env.A11Y_DOUBTS) console.log('     à voir', doubt.length, doubt.slice(0, 3).join(' | '));
 }, p);
 await p.goto('http://localhost:8797/'); await check('accueil');
+for (const f of ['confidentialite.html', '404.html']) { await p.goto(`http://localhost:8797/${f}`); await check(f); }
+await p.goto('http://localhost:8797/');
 await step('témoin : l’outil voit bien un défaut volontaire', async () => {
   await p.evaluate(axe); const n = await p.evaluate(async () => { const e = document.createElement('button'); e.style.cssText = 'color:#222;background:#111'; e.textContent = 'Texte illisible'; document.body.append(e); const i = document.createElement('input'); document.body.append(i); const r = await axe.run(document); e.remove(); i.remove(); return r.violations.map(v => v.id); });
   if (!n.includes('color-contrast') || !n.includes('label')) throw new Error(n.join());

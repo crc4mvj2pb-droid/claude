@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { addAccount, chromium, createVault, finish, go, master, shot, shownPassword, startServer, step, unlock } from './kit.mjs';
 
-const PORT = 8791, KEY = 'cle-e2e', url = `http://127.0.0.1:${PORT}/`;
+const PORT = 8791, KEY = 'cle-de-test-locale', url = `http://127.0.0.1:${PORT}/`;
 const stop = await startServer(PORT, await mkdtemp(join(tmpdir(), 'kg-e2e-')), KEY);
 const browser = await chromium.launch();
 const errors = [];

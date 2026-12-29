@@ -4,3 +4,5 @@ dist-single
 dist-extension
 keyguard-data
 shots
+release
+.env

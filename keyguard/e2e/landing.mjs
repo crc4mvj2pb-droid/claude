@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, engine, launcher, startServer } from './kit.mjs';
 
-const url = 'http://localhost:8794/', stop = await startServer(8794, await mkdtemp(join(tmpdir(), 'kg-land-')), 'k');
+const url = 'http://localhost:8794/', stop = await startServer(8794, await mkdtemp(join(tmpdir(), 'kg-land-')), 'cle-de-test-locale');
 let failed = 0;
 const step = async (name, fn) => { try { await fn(); console.log('ok   ', name); } catch (e) { failed++; console.log('ÉCHEC', name, String(e).slice(0, 300)); } };
 const eq = (a, b, m) => { if (a !== b) throw new Error(`${m} : ${a} au lieu de ${b}`); };

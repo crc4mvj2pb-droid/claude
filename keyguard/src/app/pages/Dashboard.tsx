@@ -6,6 +6,16 @@ import { Horizon, ScoreDial, StrengthBar } from '../ui/charts';
 import { Tryout } from '../ui/tryout';
 import { Avatar, Button, Empty, StatusBadge, useNow } from '../ui/kit';
 
+const MONTH = 30 * 86_400_000;
+/** Un coffre réel ne vit que dans ce navigateur : vider ses données l'efface. */
+function BackupReminder() {
+  const s = useSession(), { vault } = useOpen();
+  const last = vault.list('events').reduce((m, e) => (e.type === 'backup_exported' ? Math.max(m, e.at) : m), 0);
+  if (s.demo || s.backupLater || vault.settings.sync || Date.now() - last < MONTH) return null;
+  return <section className="reminder"><div><h2>{last ? 'Votre sauvegarde a plus d’un mois' : 'Gardez une copie de votre coffre'}</h2><p>Il n’existe que dans ce navigateur : effacer ses données le supprimerait. La sauvegarde est chiffrée.</p></div>
+    <div className="row"><Button kind="ghost" onClick={s.remindLater}>Plus tard</Button><Button onClick={() => nav.go('preferences')}>Sauvegarder<ArrowRight size={16} /></Button></div></section>;
+}
+
 export function Dashboard() {
   const s = useSession();
   const { vault, registry } = useOpen();
@@ -32,6 +42,7 @@ export function Dashboard() {
     <div className="page">
       <h1>Dashboard</h1>
       <Tryout />
+      <BackupReminder />
       <section className="overview" aria-labelledby="ov">
         <ScoreDial score={h.score} />
         <div className="overview-body">

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { chromium, finish, go, master, shot, startServer, step } from './kit.mjs';
 
 const PORT = 8792, url = `http://localhost:${PORT}/`; // WebAuthn refuse les adresses IP;
-const stop = await startServer(PORT, await mkdtemp(join(tmpdir(), 'kg-e2e-')), 'cle-e2e');
+const stop = await startServer(PORT, await mkdtemp(join(tmpdir(), 'kg-e2e-')), 'cle-de-test-locale');
 const b = await chromium.launch();
 const ctx = await b.newContext({ viewport: { width: 1360, height: 860 }, permissions: ['clipboard-read', 'clipboard-write'] });
 // Réponse déterministe : ces tests ne dépendent pas du réseau.

@@ -56,6 +56,9 @@ class Session {
   palette = false;
   paletteUsed = false;
   tryoutHidden = false;
+  /** Une nouvelle version attend le rechargement de la page. */
+  updateReady = false;
+  backupLater = false;
   hasVault = false;
   hasPasskey = false;
   blockedUntil = 0;
@@ -82,6 +85,8 @@ class Session {
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
   snapshot = () => this.version;
   refresh = () => this.bump();
+  updateFound = () => { this.updateReady = true; this.bump(); };
+  remindLater = () => { this.backupLater = true; this.bump(); };
   openPalette = () => { if (this.phase === 'open') { this.palette = true; this.bump(); } };
   closePalette = () => { this.palette = false; this.paletteUsed = true; this.bump(); };
   private bump = () => { this.version++; for (const l of this.listeners) l(); };

@@ -1,6 +1,6 @@
 # Sécurité et limites
 
-Prototype **non audité**.
+Version 1.0, **non auditée** par un tiers.
 
 ## En place
 
@@ -23,7 +23,7 @@ Prototype **non audité**.
 - **Métadonnées visibles** sans la clé : nombre d'enregistrements, type, identifiant aléatoire, dates de modification, paramètres de dérivation, dates d'essais échoués, existence d'une passkey.
 - **2FA à l'ouverture** : barrière d'interface. Qui copie la base et connaît le mot de passe maître n'en a pas besoin. Même remarque pour le délai après plusieurs essais. Le code de récupération contourne la 2FA, par conception.
 - **Appareil compromis** : logiciel espion, extension malveillante ou XSS dans un coffre ouvert peuvent tout lire. JavaScript ne permet pas d'effacer une chaîne de la mémoire avec certitude.
-- **Hébergement web** : le serveur qui livre l'application pourrait livrer une version piégée. Des applications signées sont la vraie réponse. `frame-ancestors` et `nosniff` exigent des en-têtes HTTP ; le serveur fourni (`npm run server`) les pose.
+- **Hébergement web** : le serveur qui livre l'application pourrait livrer une version piégée. Des applications signées sont la vraie réponse. `frame-ancestors` et `nosniff` exigent des en-têtes HTTP ; le serveur fourni les pose, et `dist/_headers` les donne à Netlify et Cloudflare Pages.
 - **Serveur de synchronisation** : il voit le nombre, la taille et les dates des changements, et votre adresse IP. Il peut refuser de servir ou cacher des mises à jour récentes. Pas de limite de débit intégrée : à confier au proxy.
 - **Relais des adresses** : avec `KEYGUARD_HIBP_KEY`, ce serveur voit passer les adresses vérifiées, ou leur préfixe d'empreinte. Il ne les note pas, mais c'est une exception à « il ne reçoit rien de lisible ».
 - **Surveillance des fuites** : une seule source, limitée aux fuites publiques. « Safe » veut dire « rien trouvé », pas « sûr ». Les fuites sensibles et les adresses retirées à la demande de leur propriétaire ne sont pas visibles. HIBP voit l'adresse IP et l'heure des requêtes.
@@ -40,6 +40,10 @@ Prototype **non audité**.
 - **Appareils** : la liste est informative ; « Retirer de la liste » ne révoque rien, « Exclure » si.
 - **Confirmation humaine** : en mode guidé, KEYGUARD croit l'utilisateur, et l'affiche comme tel.
 
-## Avant une mise en production
+## Signaler une faille
 
-Audit cryptographique et test d'intrusion indépendants, applications signées, publication reproductible, programme de signalement de failles, analyse RGPD.
+À l'adresse `publisher.contact` de `site.config.json`, reprise dans `/.well-known/security.txt`. Sans adresse renseignée, il n'y a pas encore de canal de signalement.
+
+## Avant de le conseiller pour des mots de passe importants
+
+Audit cryptographique et test d'intrusion indépendants, applications signées, analyse RGPD.

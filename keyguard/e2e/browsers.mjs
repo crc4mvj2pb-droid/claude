@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { addAccount, createVault, devices, engine, finish, launcher, master, shot, shownPassword, startServer, step, unlock } from './kit.mjs';
 
-const url = 'http://localhost:8795/', stop = await startServer(8795, await mkdtemp(join(tmpdir(), 'kg-nav-')), 'k');
+const url = 'http://localhost:8795/', stop = await startServer(8795, await mkdtemp(join(tmpdir(), 'kg-nav-')), 'cle-de-test-locale');
 const b = await launcher.launch(engine === 'chromium' ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {});
 const phone = engine === 'firefox' ? { viewport: { width: 390, height: 664 }, hasTouch: true } : devices['iPhone 13'];
 const wide = engine === 'firefox' ? { viewport: { width: 750, height: 342 }, hasTouch: true } : devices['iPhone 13 landscape'];

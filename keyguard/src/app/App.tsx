@@ -26,7 +26,7 @@ const PAGES: { id: Page; label: string; short: string; icon: typeof Lock }[] = [
 
 export function App() {
   const s = useSession();
-  return <>{s.phase === 'open' && s.open ? <Shell /> : <Entry />}<Toasts /></>;
+  return <>{s.phase === 'open' && s.open ? <Shell /> : <Entry />}{s.updateReady && <div className="update" role="status"><p>Une nouvelle version est prête.{s.phase === 'open' && ' Votre coffre sera à déverrouiller.'}</p><Button kind="primary" onClick={() => location.reload()}>Recharger</Button></div>}<Toasts /></>;
 }
 
 function Shell() {

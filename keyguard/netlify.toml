@@ -1,0 +1,6 @@
+# Dans Netlify : Base directory = keyguard. Les en-têtes de sécurité viennent de dist/_headers.
+[build]
+  command = "npm run build"
+  publish = "dist"
+[build.environment]
+  NODE_VERSION = "22"

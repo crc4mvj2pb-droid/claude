@@ -1,8 +1,8 @@
 # KEYGUARD
 
-Prototype de gestionnaire de mots de passe avec rotation automatique. Principe directeur : **une rotation incertaine ne peut jamais faire perdre un accès.**
+Gestionnaire de mots de passe avec rotation automatique. Principe directeur : **une rotation incertaine ne peut jamais faire perdre un accès.**
 
-> Prototype non audité. N'y stockez pas vos mots de passe importants.
+> Version 1.0. Aucun audit de sécurité indépendant n'a encore eu lieu : n'y stockez pas vos mots de passe importants.
 
 ```bash
 npm ci
@@ -13,7 +13,11 @@ npm run server         # sert dist/ + synchronisation, sur http://127.0.0.1:8787
 npm run build:extension  # extension Chrome/Edge dans dist-extension/
 npm run e2e            # parcours complets dans Chromium (Playwright requis, après build)
 npm run build:single   # un seul fichier HTML, pour partager la démo
+npm run package        # release/ : site et extension en .zip, avec empreintes
+npm run release:check  # dit ce qui manque avant une mise en ligne
 ```
+
+**Mettre en ligne : [docs/PUBLICATION.md](docs/PUBLICATION.md).**
 
 Au premier lancement : **Explorer la démo** (13 comptes fictifs, en mémoire) ou **Créer mon coffre** (chiffré, conservé dans ce navigateur).
 
@@ -64,12 +68,14 @@ Autres sites : **Renouveler maintenant** prépare le mot de passe. Sur la page d
 
 ## Synchronisation
 
+Le plus simple est `docker compose up -d`, HTTPS compris ([mode d'emploi](docs/PUBLICATION.md)). Sans Docker :
+
 ```bash
 npm run build
-KEYGUARD_REGISTRATION_KEY='une longue clé au hasard' KEYGUARD_DATA=/var/lib/keyguard npm run server
+KEYGUARD_REGISTRATION_KEY="$(openssl rand -base64 24)" KEYGUARD_DATA=/var/lib/keyguard npm run server
 ```
 
-Placez un proxy HTTPS devant (Caddy, nginx) et ouvrez KEYGUARD à cette adresse. *Paramètres → Appareils et synchronisation → Activer*, puis collez le code d'appairage sur les autres appareils. Sauvegardez le dossier de données.
+Notez la clé : elle est demandée pour créer un coffre. Placez un proxy HTTPS devant (Caddy, nginx) et ouvrez KEYGUARD à cette adresse. *Paramètres → Appareils et synchronisation → Activer*, puis collez le code d'appairage sur les autres appareils. Sauvegardez le dossier de données.
 
 Appareil perdu : *Paramètres → Appareil perdu ou volé → Exclure* depuis un appareil gardé, puis *Relier de nouveau* sur les autres. Le serveur doit être en version 0.4 : mettez-le à jour avant les appareils.
 

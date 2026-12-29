@@ -20,7 +20,7 @@ const hibp = createServer((q, r) => {
 });
 await new Promise(ok => hibp.listen(0, '127.0.0.1', ok));
 const PORT = 8793, url = `http://127.0.0.1:${PORT}/`;
-const stop = await startServer(PORT, await mkdtemp(join(tmpdir(), 'kg-e2e-')), 'cle-e2e', { KEYGUARD_HIBP_KEY: 'cle', KEYGUARD_HIBP_API: `http://127.0.0.1:${hibp.address().port}` });
+const stop = await startServer(PORT, await mkdtemp(join(tmpdir(), 'kg-e2e-')), 'cle-de-test-locale', { KEYGUARD_HIBP_KEY: 'cle', KEYGUARD_HIBP_API: `http://127.0.0.1:${hibp.address().port}` });
 const browser = await chromium.launch(), ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 const outside = [], errors = [];
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
@@ -49,7 +49,7 @@ await step('analyse sans adresses', async () => {
 }, p);
 await step('adresses par le relais', async () => {
   await go(p, 'preferences'); await p.locator('.set-row', { hasText: 'Synchronisation' }).getByRole('button', { name: 'Activer' }).click();
-  await p.getByLabel('Clé d’enregistrement').fill('cle-e2e'); await p.locator('dialog').getByRole('button', { name: 'Activer' }).click(); await p.getByText('À jour').waitFor();
+  await p.getByLabel('Clé d’enregistrement').fill('cle-de-test-locale'); await p.locator('dialog').getByRole('button', { name: 'Activer' }).click(); await p.getByText('À jour').waitFor();
   await p.getByRole('switch', { name: 'Vérifier mes adresses e-mail' }).click(); await shot(p, 'consent'); await p.locator('dialog').getByRole('button', { name: 'Activer' }).click(); await p.locator('dialog').waitFor({ state: 'detached' });
   await go(p, 'security'); await btn('Analyser maintenant').click(); await row('Site touché').getByText('Votre adresse figure dans la fuite').waitFor();
   await p.locator('.block header .btn.primary:not([disabled])').waitFor();
