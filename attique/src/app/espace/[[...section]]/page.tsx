@@ -53,7 +53,7 @@ async function Projects({ u }: { u: User }) {
   const max = userPlan(u).projects;
   return <><ul className="projects">{list.map((p, i) => (
     <li key={p.id} className={i === 0 ? "lead" : ""}>
-      <Link href={`/projet/${p.id}`} className="proj-img" aria-label={`Ouvrir ${p.name}`}>{p.thumbId ? <img src={`/api/assets/${p.thumbId}`} alt="" /> : <span>{STATUS[p.status] || "Aperçu à la première ouverture"}</span>}</Link>
+      <Link href={`/projet/${p.id}`} className="proj-img" aria-hidden="true" tabIndex={-1}>{p.thumbId ? <img src={`/api/assets/${p.thumbId}`} alt="" /> : <span>{STATUS[p.status] || "Aperçu à la première ouverture"}</span>}</Link>
       <div className="proj-cap"><h2><Link href={`/projet/${p.id}`}>{p.name}</Link></h2><p>{STATUS[p.status] || `Modifié le ${day(p.updatedAt)}`}</p><DeleteButton url={`/api/projects/${p.id}`} title={p.name} text="Le plan, le modèle 3D et les rendus de ce projet seront effacés." /></div>
     </li>))}</ul>{max !== null && <p className="muted">{list.filter((p) => p.status !== "failed").length} projet(s) sur {max} avec votre formule. <Link href="/tarifs">Voir les formules</Link></p>}</>;
 }

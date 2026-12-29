@@ -92,11 +92,12 @@ async function runCycles(job: Job, stage: (s: string) => Promise<void>) {
     await stage("scene");
     const c = siteCenter(model), d = daylight(input.hour);
     const far = (["round", "birch", "pine"] as const).flatMap((kind, i) => { const m = new Mesher(); growTree(m, { x: 0, y: 0, h: 9, kind }, 0, 40 + i, 1.4); return m.list().map((q) => ({ ...q, key: `far|${kind}|${q.material}` })); });
-    await writeFile(path.join(dir, "scene.glb"), toGLB([...buildMeshes(model, { leaves: 2.4, groundSize: c.radius * 2.1 }), ...far]));
-    const out = path.join(dir, "out.png"), cam = input.camera;
+    // Le terrain passe derrière l'appareil, pour que son bord ne soit jamais dans le cadre.
+    const out = path.join(dir, "out.png"), cam = input.camera, near = c.radius * 2.1, groundSize = Math.min(c.radius * 5, Math.max(near, Math.hypot(cam.pos[0] - c.x, cam.pos[2] - c.y) + 3));
+    await writeFile(path.join(dir, "scene.glb"), toGLB([...buildMeshes(model, { leaves: 2.4, groundSize }), ...far]));
     await writeFile(path.join(dir, "job.json"), JSON.stringify({
       glb: path.join(dir, "scene.glb"), out, width: input.width, height: input.height, samples: 64, materials: materialTable(), camera: cam, sun: d.sun, exposure: d.exposure,
-      lights: d.lights ? roomLights(model, d.lights) : [], grass: model.site.ground === "grass" ? { count: 30000, children: 40 } : null,
+      lights: d.lights ? roomLights(model, d.lights) : [], grass: model.site.ground === "grass" ? { count: Math.round(Math.min(75000, 30000 * (groundSize / near) ** 2)), children: 40 } : null,
       backdrop: { x: c.x, y: c.y, radius: Math.max(c.radius * 1.9, Math.hypot(cam.pos[0] - c.x, cam.pos[2] - c.y) + 4), trees: 180, clear: (Math.atan2(-(cam.pos[2] - c.y), cam.pos[0] - c.x) * 180) / Math.PI },
     }));
     await stage("render");
