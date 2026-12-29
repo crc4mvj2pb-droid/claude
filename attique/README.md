@@ -73,6 +73,11 @@ Limites de cet hébergement : 18 Mo par fichier importé, 60 s par traitement (l
 
 ## Le film de l'accueil
 
-1. `npx tsx scripts/film-job.ts <dossier du modèle> <tâche.json> <dossier des images>`
-2. `python scripts/film.py <tâche.json> 0,1,…,169` (Python avec `bpy`)
-3. `npx tsx scripts/film-images.ts <dossier des images>`
+Il est calculé dans Blender (Cycles) à partir du même modèle que le studio : plan, maquette, chantier, maison, visite.
+
+1. Végétation, à partir du paquet npm `@dgreenheck/ez-tree` 1.1.0 (MIT) : `node scripts/film-flora.mjs <paquet> <flora>`
+2. `npx tsx scripts/film-job.ts <dossier du modèle> <tâche.json> <dossier des images> <flora>`
+3. `python scripts/film.py <tâche.json> 0,1,…,187` (Python avec `bpy`). `150.5` calcule une image intermédiaire ; les images déjà présentes sont conservées.
+4. `npx tsx scripts/film-images.ts <dossier des images>` double la cadence, puis écrit les fichiers du site.
+
+Les photographies de la galerie passent par `scripts/stills.py`, avec la même végétation.

@@ -1,4 +1,4 @@
-"""Film d'accueil piloté au défilement : table à dessin, tracé lumineux, chantier, maison, visite.
+"""Film d'accueil piloté au défilement : plan, tracé lumineux, maquette, chantier, maison, visite.
 
 Usage : python scripts/film.py job.json image[,image…] [échelle %]     (images de 0 à TOTAL - 1)
 """
@@ -9,19 +9,26 @@ import random
 import sys
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "worker"))
 import render as R  # noqa: E402
 import shaders  # noqa: E402
 
-TOTAL, CUT = 170, 26  # la table à dessin occupe les images 0 à CUT - 1
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import film_decor as D  # noqa: E402
+
+TOTAL, CUT = 188, 44  # la table à dessin occupe les images 0 à CUT - 1
+SHIFT = CUT - 26  # le chantier et la visite sont minutés à partir de 26
 job = json.load(open(sys.argv[1]))
-frames = [int(x) for x in sys.argv[2].split(",")]
+frames = [float(x) if "." in x else int(x) for x in sys.argv[2].split(",")]  # 150.5 : image intermédiaire
+trees = job["backdrop"].pop("trees")
+job["backdrop"]["trees"] = 0
 lib, cam = R.setup(job)
 scene = bpy.context.scene
 scene.render.resolution_percentage = int(sys.argv[3]) if len(sys.argv) > 3 else 100
 scene.cycles.adaptive_threshold = .06
+scene.cycles.transparent_max_bounces = 24
 scene.cycles.max_bounces, scene.cycles.diffuse_bounces, scene.cycles.glossy_bounces = 5, 3, 2
 
 
@@ -66,9 +73,12 @@ n = shaders.Net("terre")
 p = n.pos()
 g = n.noise(p, .9, 8, .65)
 dirt_fade = n.n("Value")
-c = n.n("MixRGB", {0: n.ramp(g, 0, 1, .35, .68), 1: shaders.lin("#4A3524"), 2: shaders.lin("#8A6A4B")}).outputs[0]
+TEX = os.path.join(job["flora"], "tex")
+soil = n.n("TexImage", {"Vector": n.scale(p, (.31, .31, .31))}, image=bpy.data.images.load(os.path.join(TEX, "dirt_color.jpg"))).outputs[0]
+soil2 = n.n("TexImage", {"Vector": n.scale(p, (.083, .083, .083))}, image=bpy.data.images.load(os.path.join(TEX, "dirt_color.jpg"))).outputs[0]
+c = n.tint(n.n("MixRGB", {0: .45, 1: soil, 2: soil2}).outputs[0], n.ramp(g, .9, 1.8))
 pr = n.principled(c, .95, spec=.1)
-bump = n.n("Bump", {"Height": n.noise(p, 2.2, 9, .7), "Strength": .9, "Distance": .12}).outputs[0]
+bump = n.n("Bump", {"Height": n.math("ADD", n.noise(p, 2.2, 9, .7), n.math("MULTIPLY", soil, .8)), "Strength": 1.0, "Distance": .14}).outputs[0]
 node = pr.node
 n.set(node.inputs["Normal"], bump)
 sep = n.n("SeparateXYZ", {0: p})
@@ -96,7 +106,7 @@ for li, l in enumerate(job["levels"]):
             lines += [(P(s0, z1), P(s0, z2), q, q), (P(s1, z1), P(s1, z2), q, q), (P(s0, z2), P(s1, z2), q, q), (P(s0, z1), P(s1, z1), q, q)]
         t = .15 if w["t"] > .2 else .09
         bars = [(P(0, .03), P(L, .03), t, .06), (P(0, h - .03), P(L, h - .03), t, .06), (P(0, h - .1), P(L, h - .1), t, .06)]
-        xs = [i * .55 for i in range(int(L / .55) + 1)] + [L] + [x for o in ops for x in (o[0] - .04, o[1] + .04)]
+        xs = [.11] + [i * .55 for i in range(1, int(L / .55) + 1) if i * .55 < L - .2] + [L - .11] + [x for o in ops for x in (o[0] - .04, o[1] + .04)]
         for x in xs:
             inside = next((o for o in ops if o[0] < x < o[1]), None)
             if inside:
@@ -168,6 +178,30 @@ for loc, size, power, color in (((2, 16, 30), 9, 30000, (1, .62, .3)), ((34, -30
     lo.rotation_euler = (Vector((8, -5, 0)) - lo.location).to_track_quat("-Z", "Y").to_euler()
     studio.append(link(lo))
 
+# ---------------------------------------------------------------- végétation, mobilier, maquette
+for o in [o for o in bpy.data.objects if o.name.startswith(("tree|", "far|"))]:
+    bpy.data.objects.remove(o)
+flora = D.Flora(job["flora"])
+D.forest(flora, job["backdrop"])
+for x, y, key, h, a in ((-6.5, 5, "oak1", 10, 0), (21.5, 12.5, "aspen1", 8, 1), (23.5, 9, "aspen2", 9.5, 2), (-5, -6.5, "ash2", 11, 3), (20.5, -5, "oak2", 11, 4), (12.5, -9, "ash1", 9.5, 5), (3, -10, "pine1", 13, 6), (26, -2, "pine2", 16, 7)):
+    flora.plant("rideau", key, h, (x, -y, -.12), a)
+D.furnish(flora, job["out"] + "_tmp" if os.makedirs(job["out"] + "_tmp", exist_ok=True) is None else "")
+clay, clay_trees = D.maquette(flora, [(-5.5, -7, "oak1", 6), (-4.5, 3, "ash1", 7), (20, -11, "aspen1", 6), (21.5, -4, "ash2", 7.5), (12.5, 6, "oak1", 7), (4, 6.5, "pine1", 8), (18.5, -17, "ash1", 5), (-3.5, -17.5, "aspen1", 5)])
+for o in [o for o in bpy.data.objects if o.name.startswith(("ground|", "loin"))]:
+    m = o.material_slots[0].material if o.material_slots else None
+    if m and "film" not in m:
+        m["film"] = 1
+        n = shaders.Net("prairie")
+        p = n.pos()
+        im = bpy.data.images.load(os.path.join(TEX, "grass.jpg"), check_existing=True)
+        a, b = (n.n("TexImage", {"Vector": n.scale(p, (k, k, k))}, image=im).outputs[0] for k in (.37, .061))
+        g = n.noise(p, .12, 5)
+        c = n.n("HueSaturation", {"Color": n.n("MixRGB", {0: .5, 1: a, 2: b}).outputs[0], "Saturation": .8, "Hue": n.ramp(g, .475, .515), "Value": n.ramp(g, .75, 1.35)}).outputs[0]
+        meadow = n.done(n.principled(c, .95, n.bump(n.math("ADD", a, n.noise(p, 3, 6)), .8, .08), spec=.1))
+        for q in [q for q in bpy.data.objects if q.type == "MESH" and q.name.startswith(("ground|", "loin")) and q.material_slots]:
+            if "blade" not in q.material_slots[0].material.name:
+                q.data.materials[0] = meadow
+
 # ---------------------------------------------------------------- brume et halo (composition)
 scene.view_layers[0].use_pass_mist = True
 mist = scene.world.mist_settings
@@ -183,7 +217,13 @@ gl = grp.nodes.new("CompositorNodeGlare")
 gl.inputs["Type"].default_value = "Bloom"
 out = grp.nodes.new("NodeGroupOutput")
 dn = grp.nodes.new("CompositorNodeDenoise")  # la passe de brume est bruitée derrière les vitrages
-grp.links.new(rl.outputs["Mist"], dn.inputs["Image"])
+src = rl.outputs["Mist"]
+for _ in range(2):  # points isolés derrière les vitrages et le feuillage : retirés avant le débruitage
+    ds = grp.nodes.new("CompositorNodeDespeckle")
+    ds.inputs["Color Threshold"].default_value, ds.inputs["Neighbor Threshold"].default_value = .004, .3
+    grp.links.new(src, ds.inputs["Image"])
+    src = ds.outputs[0]
+grp.links.new(src, dn.inputs["Image"])
 grp.links.new(dn.outputs[0], mu.inputs[0])
 grp.links.new(mu.outputs[0], mx.inputs[0])
 grp.links.new(rl.outputs["Image"], mx.inputs[6])
@@ -207,9 +247,9 @@ bg = scene.world.node_tree.nodes["Background"] if "Background" in scene.world.no
 SHOW = {"walls|0": (74, 88), "slab|1": (76, 86), "walls|1": (80, 94), "roof|2": (84, 96), "openings|0": (88, 95), "openings|1": (91, 97), "floor|0": (44, 50), "floor|1": (80, 86), "furniture|0": (93, 97), "furniture|1": (93, 97), "site|0": (88, 100)}
 
 # Caméra : (image, position, cible, focale, exposition), repère du modèle (x, altitude, y du plan).
+DESK = [(0, (-6, 8, 29), (7.6, -1.5, 6), 32, -.1), (22, (-11.5, 11.5, 27.5), (8.2, 1.6, 4.8), 31, -.2), (CUT - 1, (-13, 12.5, 27), (8.2, 2.2, 4.4), 30, .1)]
 KEYS = [
-    (0, (-6, 8, 29), (7.6, -1.5, 6), 32, -.1), (CUT - 1, (-13, 12.5, 27), (8.2, 2.2, 4.4), 30, -.2),
-    (CUT, (-13, 12.5, 27), (8.2, 2.2, 4.4), 30, -1.7), (46, (-14, 8.5, 25), (8.2, 2.0, 4.4), 30, -1.7), (70, (-10, 5.2, 27), (8.4, 3, 4), 30, -1.7), (100, (-2, 2.2, 27), (8.8, 3.4, 4), 28, -1.6),
+    (26, (-13, 12.5, 27), (8.2, 2.2, 4.4), 30, -1.45), (46, (-14, 8.5, 25), (8.2, 2.0, 4.4), 30, -1.3), (70, (-10, 5.2, 27), (8.4, 3, 4), 30, -1.35), (100, (-2, 2.2, 27), (8.8, 3.4, 4), 28, -1.6),
     (112, (4.5, 1.75, 21), (8.0, 2.1, 4), 26, -1.6), (121, (7.4, 1.6, 12.6), (6.6, 1.5, 3), 22, -1.6), (127, (7.65, 1.55, 8.6), (3.4, 1.3, 2.6), 20, -1.1),
     (134, (5.7, 1.5, 5.6), (2.4, 1.15, 1.0), 19, -.8), (142, (3.3, 1.6, 4.75), (4.6, 1.05, -1.5), 18, -.7), (149, (1.3, 1.5, 4.1), (11, 1.15, 7.2), 18, -.55), (156, (4.2, 1.5, 4.9), (9.6, 1.1, 11.0), 19, -.9),
     (161, (4.93, 1.5, 8.2), (5.4, 1.0, 17), 20, -1.6), (169, (7.2, 1.7, 12.7), (1.5, .3, 19.5), 21, -1.7),
@@ -218,7 +258,7 @@ KEYS = [
 
 def at(f, i):
     """Interpolation cubique monotone par morceaux (Catmull-Rom non uniforme), sans dépassement au raccord."""
-    ks = [k for k in KEYS if (k[0] < CUT) == (f < CUT)]
+    ks = DESK if desk else KEYS
     j = max(0, min(len(ks) - 2, sum(1 for k in ks[1:] if k[0] <= f)))
     vec = lambda k: Vector(k[i]) if isinstance(k[i], tuple) else Vector((k[i], 0, 0))  # noqa: E731
     k0, k1 = ks[j], ks[j + 1]
@@ -229,8 +269,9 @@ def at(f, i):
     return p0 * (2 * u**3 - 3 * u**2 + 1) + m0 * h * (u**3 - 2 * u**2 + u) + p1 * (-2 * u**3 + 3 * u**2) + m1 * h * (u**3 - u**2)
 
 
-for f in frames:
-    desk = f < CUT
+for frame in [q for q in frames if not os.path.exists(os.path.join(job["out"], f"{int(q):03d}{'_5' if q % 1 else ''}.png"))]:
+    desk = frame < CUT
+    f = frame if desk else frame - SHIFT
     for o in studio:
         o.hide_render = not desk
     for o in nature:
@@ -250,12 +291,28 @@ for f in frames:
         else:
             o.scale, o.location = sc, loc
     # Tracé lumineux : il s'élève de la feuille, puis s'efface quand la matière arrive.
-    up = ease(f, 5, 23) if desk else 1
-    glow.inputs["Strength"].default_value = (3.2 if desk else 34) * (ease(f, 3, 10) if desk else 1 - ease(f, 50, 66))
+    up = ease(f, 4, 19) if desk else 1
+    # La maquette prend corps dans le tracé, suit le raccord jusqu'au terrain, puis redescend dans le sol.
+    for part, li, o, m in clay:
+        a, b = {"site": (18, 24), "walls": (20 + li * 5, 28 + li * 5), "openings": (26 + li * 4, 32 + li * 4), "slab": (25, 30), "roof": (31, 38)}[part]
+        z = job["levels"][min(li, 1)]["z"] if part != "roof" else 5.8
+        if desk:
+            k = ease(f, a, b)
+            o.matrix_world = Matrix.Translation((0, 0, (1 - k) * 2.6)) @ m if part in ("roof", "slab") else Matrix.Translation((0, 0, z * (1 - k) - .25 * (1 - k))) @ Matrix.Diagonal((1, 1, max(k, .002), 1)) @ m
+            o.hide_render = k < .01
+        else:
+            k = 1 - ease(f, 27, 39)
+            o.matrix_world = Matrix.Translation((0, 0, -.12 * (1 - k))) @ Matrix.Diagonal((1, 1, max(k, .002), 1)) @ m
+            o.hide_render = k < .02
+    for i, o, m in clay_trees:
+        k = ease(f, 30 + i * .9, 37 + i * .9) if desk else 0
+        o.hide_render = k < .01
+        o.matrix_world = m @ Matrix.Scale(max(k, .001), 4)
+    glow.inputs["Strength"].default_value = (3.2 * ease(f, 3, 9) * (1 - .93 * ease(f, 26, 37))) if desk else 34 * ease(f, 26, 34) * (1 - ease(f, 50, 66))
     for z, o in wire:
-        o.hide_render = (desk and f < 4) or f > 65
+        o.hide_render = (desk and f < 3) or f > 65
         o.scale, o.location = (1, 1, max(up, .003)), (0, 0, -.25 * (1 - up))
-    sheet_glow.inputs["Strength"].default_value = 1.6
+    sheet_glow.inputs["Strength"].default_value = 1.6 - .9 * ease(f, 22, 36) if desk else 0
     dirt.hide_render = desk or f > 103
     dirt_fade.outputs[0].default_value = 2.2 * ease(f, 88, 103)
     slab.hide_render = desk or f < 38 or f > 88
@@ -291,8 +348,8 @@ for f in frames:
     cam.data.dof.aperture_fstop = .018
     scene.view_settings.exposure = at(f, 4).x
     scene.cycles.adaptive_threshold = .1 if f > 118 else .06
-    scene.cycles.seed = f
-    scene.cycles.samples = 26 if f > 118 else job["samples"]
-    scene.render.filepath = os.path.join(job["out"], f"{f:03d}.png")
+    scene.cycles.seed = int(frame * 2)
+    scene.cycles.samples = 24 if 128 < f < 158 else 18
+    scene.render.filepath = os.path.join(job["out"], f"{int(frame):03d}{'_5' if frame % 1 else ''}.png")
     bpy.ops.render.render(write_still=True)
-    print("IMAGE", f, flush=True)
+    print("IMAGE", frame, flush=True)

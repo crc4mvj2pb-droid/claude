@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Footer, Header } from "@/components/site/chrome";
 import { Film } from "@/components/site/Film";
-import { Compare, LiveDemo, Parallax, SmoothScroll } from "@/components/site/parts";
-import { Works } from "@/components/site/Works";
+import { LiveDemo, SmoothScroll } from "@/components/site/parts";
+import { Opening, Reel, Reveal } from "@/components/site/scroll";
+import { SAMPLES } from "@/engine/samples";
 import { capabilities } from "@/server/env";
 
 export default function Home() {
@@ -13,15 +14,10 @@ export default function Home() {
       <Header overlay />
       <main id="contenu" className="home">
         <Film><Link href="/creer" className="btn btn-main">Créer mon projet</Link></Film>
-        <section className="band band-brume">
-          <div className="split">
-            <div className="stack"><h2>Le même mur, au même endroit</h2><p className="lede">La maison est reconstruite sur votre plan, pas inspirée de lui. Faites glisser le trait pour vérifier.</p></div>
-            <Compare left="/images/plan-cut.webp" right="/images/cut.webp" leftAlt="Plan du rez-de-chaussée de la Villa Horizon" rightAlt="Le même rez-de-chaussée reconstruit en 3D, vu de dessus" />
-          </div>
-        </section>
+        <Reveal left="/images/plan-cut.webp" right="/images/cut.webp" leftAlt="Plan du rez-de-chaussée de la Villa Horizon" rightAlt="Le même rez-de-chaussée reconstruit en 3D, vu de dessus"><h2>Le même mur, <em>au même endroit</em></h2><p>La maison est reconstruite sur votre plan, pas inspirée de lui.</p></Reveal>
         <LiveDemo />
-        <section className="band"><div className="stack" style={{ marginBottom: "clamp(2.5rem, 5vw, 5rem)" }}><h2>Six maisons, six écritures</h2><p className="lede muted">Survolez une image pour retrouver son plan. Ouvrez-la pour la visiter.</p></div><Works slugs={["longere", "provence", "grange", "residence"]} /><p style={{ marginTop: "3.5rem" }}><Link href="/galerie" className="btn btn-line">Voir toute la galerie</Link></p></section>
-        <Parallax src="/images/interior.webp" alt="Séjour lumineux avec parquet, ouvert sur la terrasse et le bassin"><h2>Entrez</h2><p className="lede">Passez la porte et marchez de pièce en pièce, à hauteur d&apos;œil.</p></Parallax>
+        <Reel items={SAMPLES.filter((q) => q.slug !== "horizon").map((q) => ({ slug: q.slug, type: q.type, note: q.note, name: q.model.name }))}><h2>Du trait <em>à la matière</em></h2><Link href="/galerie">Toute la galerie</Link></Reel>
+        <Opening src="/images/interior.webp" alt="Séjour ouvert sur la terrasse et le bassin, en fin de journée"><h2>Marchez <em>dans vos plans</em></h2><p>De pièce en pièce, à hauteur d&apos;œil, avant le premier coup de pelle.</p></Opening>
         <section className="band">
           <h2 style={{ maxWidth: "16ch" }}>Partez de ce que vous avez</h2>
           <ul className="inputs">
