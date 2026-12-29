@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Page } from "@/components/page";
 import { euro } from "@/lib/money";
-import { db, shippingRates } from "@/db";
+import { db, orEmpty, shippingRates } from "@/db";
 import { asc, eq } from "drizzle-orm";
 import { COUNTRIES } from "@/lib/forms";
 export const revalidate = 3600;
 export const metadata: Metadata = { title: "Questions fréquentes", description: "Choisir un parfum, livraison, paiement, retours : les réponses aux questions les plus courantes.", alternates: { canonical: "/faq" } };
 export default async function Faq() {
-  const rates = await db.select().from(shippingRates).where(eq(shippingRates.active, true)).orderBy(asc(shippingRates.position));
+  const rates = await orEmpty(() => db.select().from(shippingRates).where(eq(shippingRates.active, true)).orderBy(asc(shippingRates.position)));
   const ship = rates.map((r) => `${r.countries.map((c) => COUNTRIES[c] ?? c).join(", ")} : ${euro(r.priceCents)}${r.freeFromCents !== null ? `, offerte dès ${euro(r.freeFromCents)}` : ""}.`);
   const qa: [string, [string, React.ReactNode][]][] = [
     ["Les parfums", [

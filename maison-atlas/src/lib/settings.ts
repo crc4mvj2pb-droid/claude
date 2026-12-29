@@ -1,10 +1,10 @@
 import "server-only";
 import { cache } from "react";
-import { db, settings } from "@/db";
+import { db, orEmpty, settings } from "@/db";
 import { COMPANY_FIELDS, DEFAULTS, type SettingsMap } from "./settings-shape";
 
 export const getSettings = cache(async (): Promise<SettingsMap> => {
-  const rows = await db.select().from(settings);
+  const rows = await orEmpty(() => db.select().from(settings));
   const out = structuredClone(DEFAULTS) as Record<string, object>;
   for (const r of rows) if (r.key in out) out[r.key] = { ...out[r.key], ...(r.value as object) };
   return out as SettingsMap;

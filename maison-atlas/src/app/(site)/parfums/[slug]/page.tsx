@@ -9,7 +9,7 @@ import { Moment } from "@/components/product/moment";
 import { NextPerfume } from "@/components/product/next";
 import { Notes } from "@/components/product/notes";
 import { Viewer } from "@/components/viewer";
-import { db, shippingRates } from "@/db";
+import { db, orEmpty, shippingRates } from "@/db";
 import { toActor } from "@/lib/actor";
 import { getProduct, listProducts } from "@/lib/catalog";
 import { SITE_URL } from "@/lib/env";
@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 export default async function Perfume({ params }: Props) {
   const { slug } = await params;
-  const [p, all, rates] = await Promise.all([getProduct(slug), listProducts(), db.select().from(shippingRates).where(eq(shippingRates.active, true)).orderBy(asc(shippingRates.position))]);
+  const [p, all, rates] = await Promise.all([getProduct(slug), listProducts(), orEmpty(() => db.select().from(shippingRates).where(eq(shippingRates.active, true)).orderBy(asc(shippingRates.position)))]);
   if (!p) notFound();
   const w = world(p.slug), next = all[(all.findIndex((x) => x.slug === slug) + 1) % all.length]!;
   const price = p.variants.length ? `Dès ${euro(Math.min(...p.variants.map((v) => v.priceCents)))}` : "";

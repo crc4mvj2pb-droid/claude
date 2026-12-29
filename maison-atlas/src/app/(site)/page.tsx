@@ -19,12 +19,12 @@ export default async function Home() {
   const big = [by("mexico"), by("tokyo"), by("paris")].filter((p) => p !== undefined);
   const layout = ["md:col-span-7", "md:col-span-4 md:col-start-9 md:mt-[34vh]", "md:col-span-6 md:col-start-3 md:-mt-[8vh]"];
   return (<>
-    <HeroHeures heures={rendered.map(({ slug, name, time, place }) => ({ slug, name, time, place }))} slogan={home.slogan} cta={home.cta} />
+    {rendered.length > 0 && <HeroHeures heures={rendered.map(({ slug, name, time, place }) => ({ slug, name, time, place }))} slogan={home.slogan} cta={home.cta} />}
     <section className="wrap grid gap-x-[6vw] gap-y-8 py-[22vh] md:grid-cols-[1.35fr_1fr] md:items-end">
       <Rise as="h2" className="max-w-[12ch] text-[clamp(2.7rem,6.6vw,7rem)] leading-[0.98] font-[210]">{home.conceptTitle}</Rise>
       <Rise as="p" delay={0.15} className="max-w-[36ch] text-xl leading-relaxed font-light">{home.conceptText}</Rise>
     </section>
-    <Destinations actors={rendered.map(toActor)} />
+    {rendered.length > 0 && <Destinations actors={rendered.map(toActor)} />}
     <section className="wrap grid gap-y-16 py-[24vh] md:grid-cols-12">
       <Rise as="h2" className="text-[clamp(2.3rem,5vw,5.4rem)] leading-[1.02] font-[210] md:col-span-9">{home.philosophyTitle}</Rise>
       <Rise className="grid gap-6 text-xl leading-relaxed font-light md:col-span-5 md:col-start-7">{home.philosophyText.split(/\n{2,}/).map((t) => <p key={t}>{t}</p>)}<p><Link href="/histoire" className="link">Notre histoire</Link></p></Rise>

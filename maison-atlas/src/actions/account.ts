@@ -1,13 +1,14 @@
 "use server";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { and, eq, gt, ne } from "drizzle-orm";
+import { and, eq, gt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, orders, passwordResets, sessions, subscribers, users } from "@/db";
 import { closeSession, openSession, requireUser } from "@/lib/auth";
 import { resetMail } from "@/lib/email";
 import { email, isBot, parse, password, registerSchema, type FormState } from "@/lib/forms";
 import { isStaff } from "@/lib/permissions";
-import { allow, hashPassword, sha256, token, TOO_MANY, verifyPassword } from "@/lib/security";
+import { allow, hashPassword, sameString, sha256, token, TOO_MANY, verifyPassword } from "@/lib/security";
 
 const DUMMY = "scrypt$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
@@ -95,4 +96,24 @@ export async function deleteAccount(_: FormState, fd: FormData): Promise<FormSta
   await closeSession();
   await db.delete(users).where(eq(users.id, u.id));
   redirect("/?compte=supprime");
+}
+
+/** Première installation en ligne : crée l'unique premier compte administrateur, contre un code secret. Se ferme dès qu'un administrateur existe. */
+export async function install(_: FormState, fd: FormData): Promise<FormState> {
+  const p = parse(z.object({ code: z.string().trim().min(1, "Saisissez le code d'installation."), email, password: z.string().min(12, "12 caractères au minimum.").max(200) }), fd);
+  if (p.state) return p.state;
+  const d = p.data, secret = process.env.SETUP_CODE ?? "";
+  if (!(await allow("install", 8, 900))) return { message: TOO_MANY };
+  if (secret.length < 20 || !sameString(d.code, secret)) return { message: "Ce code d'installation n'est pas valable.", values: { email: d.email } };
+  const passwordHash = await hashPassword(d.password);
+  const u = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(710042)`);
+    if ((await tx.select({ id: users.id }).from(users).where(eq(users.role, "admin")).limit(1)).length) return null;
+    return (await tx.insert(users).values({ email: d.email, passwordHash, role: "admin" }).onConflictDoUpdate({ target: users.email, set: { role: "admin", passwordHash } }).returning())[0]!;
+  });
+  if (!u) return { message: "L'installation est déjà faite. Connectez-vous." };
+  await db.delete(sessions).where(eq(sessions.userId, u.id));
+  await openSession(u);
+  revalidatePath("/", "layout");
+  redirect("/admin");
 }
