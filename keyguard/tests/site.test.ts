@@ -32,6 +32,12 @@ describe('pages du site', () => {
     expect(csp).toContain(`'sha256-${createHash('sha256').update(css).digest('base64')}'`); expect(csp).not.toContain('unsafe-inline');
     expect(siteFiles(full, { 'Content-Security-Policy': csp })._headers).toContain('worker-src https://coffre.example/sw.js');
   });
+  it('formulaire de contact : page, lien et signalement de faille, sans adresse e-mail', () => {
+    const f = siteFiles({ ...full, contactForm: true, publisher: { ...empty.publisher, anonymous: true } }, headers), js = Object.keys(f).find(k => k.startsWith('assets/contact-'))!;
+    expect(f['contact.html']).toContain(`src="./${js}"`); expect(f['contact.html']).toContain('data-netlify="true"'); expect(f['mentions-legales.html']).toContain('contact.html'); expect(f['confidentialite.html']).toContain('Si vous écrivez');
+    expect(f['.well-known/security.txt']).toMatch(/^Contact: https:\/\/coffre\.example\/contact\.html\nExpires: /); expect(JSON.stringify(f)).not.toContain('mailto:');
+    expect(siteFiles(full, headers)['contact.html']).toBeUndefined();
+  });
   it('un particulier anonyme n’est pas nommé', () => {
     const f = siteFiles({ ...full, publisher: { ...full.publisher, name: 'Nom Caché', anonymous: true } }, headers);
     expect(JSON.stringify(f)).not.toContain('Nom Caché');

@@ -16,7 +16,7 @@ for (const f of ['confidentialite.html', 'licences.txt', '404.html', 'partage.jp
 
 need(/^https:\/\/[^/]+/.test(c.url), todo, 'url : l’adresse https du site');
 need(c.publisher.name || c.publisher.anonymous, todo, 'publisher.name : votre nom ou celui de votre société (ou "anonymous": true pour un particulier)');
-need(c.publisher.contact, c.publisher.anonymous ? advice : todo, 'publisher.contact : une adresse e-mail publique, qui sert aussi à signaler une faille');
+need(c.publisher.contact || c.contactForm, c.publisher.anonymous ? advice : todo, 'publisher.contact : une adresse e-mail publique, qui sert aussi à signaler une faille');
 need(c.host.name && c.host.address, todo, 'host.name et host.address : votre hébergeur');
 need(!c.url || html.includes(c.url.replace(/\/+$/, '')), bad, 'site.config.json a changé depuis la construction : npm run package');
 

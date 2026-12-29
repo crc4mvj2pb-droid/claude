@@ -5,7 +5,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
-import { hasLegal, headTags, licences, siteFiles, type SiteConfig } from './scripts/site.ts';
+import { hasForm, hasLegal, headTags, licences, siteFiles, type SiteConfig } from './scripts/site.ts';
 
 /** En-têtes partagés avec le serveur fourni. `wasm-unsafe-eval` : requis pour Argon2id (WebAssembly). Aucun script distant. */
 const HEADERS = JSON.parse(readFileSync(new URL('server/security-headers.json', import.meta.url), 'utf8')) as Record<string, string>;
@@ -71,7 +71,7 @@ export default defineConfig(({ mode }) => {
   return {
     base: './',
     plugins: [react(), single ? viteSingleFile() : extension ? manifest() : [csp(), installable(), hosted()]],
-    define: { __VERSION__: JSON.stringify(version), __SITE__: JSON.stringify({ pages: !single && !extension, legal: hasLegal(site) }) },
+    define: { __VERSION__: JSON.stringify(version), __SITE__: JSON.stringify({ pages: !single && !extension, legal: hasLegal(site), contact: hasForm(site) }) },
     build: { target: 'es2023', outDir: single ? 'dist-single' : extension ? 'dist-extension' : 'dist', ...(extension && { modulePreload: false, rollupOptions: { input: ['index.html', 'popup.html'] } }), assetsInlineLimit: single ? 1e8 : 0, chunkSizeWarningLimit: 1200 },
     preview: { headers: HEADERS },
     test: { include: ['tests/**/*.test.ts'], environment: 'node', testTimeout: 30_000 },

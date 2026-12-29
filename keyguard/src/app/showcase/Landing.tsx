@@ -94,10 +94,10 @@ export function Landing({ onCreate, onPair }: { onCreate: () => void; onPair: ()
             <li>Votre coffre est chiffré sur cet appareil. Le mot de passe maître n’est ni enregistré ni envoyé, et personne ne peut le retrouver à votre place.</li>
             <li>Aucun cookie, aucune mesure d’audience, aucune publicité.</li>
             <li>Une analyse des fuites interroge Have I Been Pwned, seulement quand vous la demandez ou l’activez. Un fragment d’empreinte part pour les mots de passe ; l’adresse e-mail n’est envoyée que si vous fournissez votre propre clé.</li>
-            <li>La synchronisation n’existe que si vous installez votre propre serveur. Il ne reçoit que des données chiffrées.</li>
+            <li>La synchronisation est facultative et demande la clé du propriétaire d’un serveur. Il ne reçoit que des données chiffrées.</li>
             <li>Vous pouvez tout exporter ou tout effacer depuis les Paramètres.</li></ul></details>
           <p className="fine">Aucun audit de sécurité indépendant n’a encore eu lieu : n’y mettez pas vos mots de passe les plus importants.</p>
-          {__SITE__.pages && <nav className="row wrap links legal" aria-label="Informations légales"><a href="./confidentialite.html">Confidentialité</a>{__SITE__.legal && <a href="./mentions-legales.html">Mentions légales</a>}<a href="./licences.txt">Licences</a></nav>}
+          {__SITE__.pages && <nav className="row wrap links legal" aria-label="Informations légales"><a href="./confidentialite.html">Confidentialité</a>{__SITE__.legal && <a href="./mentions-legales.html">Mentions légales</a>}{__SITE__.contact && <a href="./contact.html">Contact</a>}<a href="./licences.txt">Licences</a></nav>}
           <p className="end-word" aria-hidden="true">KEYGUARD</p>
         </section>
       </main>

@@ -48,7 +48,7 @@ Version 1.0, **non auditée** par un tiers.
 
 ## Signaler une faille
 
-À l'adresse `publisher.contact` de `site.config.json`, reprise dans `/.well-known/security.txt`. Sans adresse renseignée, il n'y a pas encore de canal de signalement.
+Par la page [contact](https://keyguard-coffre.netlify.app/contact.html) ou l'adresse `publisher.contact` de `site.config.json`. `/.well-known/security.txt` indique les moyens disponibles.
 
 ## Avant de le conseiller pour des mots de passe importants
 

@@ -22,6 +22,8 @@ Choisissez l'adresse définitive avant d'accueillir du monde : un coffre est att
 
 **Synchronisation sur Netlify.** `netlify/functions/sync.mjs` garde les coffres chiffrés dans une base Netlify Database, créée au premier envoi. Elle reste fermée tant que la variable `KEYGUARD_REGISTRATION_KEY` (16 caractères au moins) n'existe pas dans *Project configuration → Environment variables*. Qui connaît cette clé peut créer un coffre sur votre compte : gardez-la pour vous. `KEYGUARD_HIBP_KEY`, facultative, active la vérification des adresses e-mail. Republiez après chaque changement de variable. Limites : 6 Mo par échange, 100 demandes par minute et par adresse ; la base consomme les crédits du compte quand un appareil est ouvert.
 
+**Page de contact.** `contactForm: true` crée `contact.html`. Les messages arrivent dans Netlify, onglet *Forms*, si la détection des formulaires est activée. Pour être prévenu par e-mail : *Forms → Submission notifications*. À désactiver chez un autre hébergeur.
+
 Sur un autre hébergement statique, tout fonctionne sauf la synchronisation et la vérification des adresses e-mail, qui demandent le serveur ci-dessous.
 
 ## 3. Le serveur de synchronisation (facultatif)

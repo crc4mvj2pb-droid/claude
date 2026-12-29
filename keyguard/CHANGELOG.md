@@ -11,6 +11,7 @@
 - Paquets reproductibles de l'extension et du site, avec empreintes ; textes et images pour les boutiques.
 - Synchronisation possible sur Netlify, dans une base de données, réservée au détenteur de la clé d'enregistrement.
 - Les scripts ajoutés à la page par l'hébergeur sont bloqués.
+- Page de contact sans adresse visible, et `security.txt` pour signaler une faille.
 - Protection contre l'injection de code renforcée : Trusted Types, aucun style libre, page isolée des autres sites. Attaques rejouées à chaque modification (`e2e/security.mjs`).
 - Au réveil d'un ordinateur, le premier geste verrouille un coffre resté ouvert trop longtemps.
 - L'écran du code 2FA se ferme au bout de trois minutes et oublie la clé.
