@@ -4,27 +4,30 @@ Deux environnements séparés, chacun avec **sa base et ses clés** : préproduc
 
 ## Netlify
 
-1. Créer une base PostgreSQL (Neon, Supabase…), en Europe pour les données clients. Prendre l'adresse « pooled ».
-2. Créer un site depuis le dépôt, avec **Base directory = `maison-atlas`**. `netlify.toml` fait le reste : migrations, build, tâche planifiée toutes les 15 minutes.
-3. Renseigner les variables d'environnement :
+La préproduction existe : projet `maison-atlas-q8ip`. `netlify.toml` règle la construction, l'adaptateur Next.js et la tâche planifiée.
+
+1. **Base de données.** Netlify la crée seul, parce que `@netlify/database` est installé, et applique `netlify/database/migrations` à chaque mise en ligne. Ne jamais modifier une migration déjà appliquée : en ajouter une.
+2. **Variables d'environnement** (tout changement demande une nouvelle mise en ligne) :
 
 | Variable | Préproduction | Production |
 | --- | --- | --- |
-| `DATABASE_URL` | base de préproduction | base de production |
-| `DATABASE_POOL` | `2` | `2` |
 | `SITE_URL` | `https://….netlify.app` | `https://votre-domaine` |
 | `APP_ENV` | `preview` | `production` |
-| `STRIPE_SECRET_KEY` | `sk_test_…` | `sk_live_…` |
-| `STRIPE_WEBHOOK_SECRET` | secret du point de test | secret du point réel |
+| `DATABASE_POOL` | `2` | `2` |
+| `CRON_SECRET` | chaîne aléatoire | une autre |
+| `SETUP_CODE` | code d'au moins 20 caractères | un autre |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | mode test | mode réel |
 | `SMTP_URL`, `EMAIL_FROM` | boîte de test | expéditeur vérifié |
-| `CRON_SECRET` | chaîne aléatoire | une autre chaîne aléatoire |
 
-4. **Avant le premier build**, initialiser la base depuis un poste : `DATABASE_URL=… npm run db:migrate && DATABASE_URL=… npm run db:seed`, puis `DATABASE_URL=… npm run admin:create -- vous@exemple.fr`.
-5. Lancer le déploiement et vérifier `/api/health`.
+   `DATABASE_URL` sert à utiliser une autre base PostgreSQL ; elle a priorité sur celle de Netlify.
+3. **Premier administrateur.** Ouvrir `/installation`, saisir `SETUP_CODE`, choisir un email et un mot de passe. La page se ferme dès qu'un administrateur existe. Supprimer ensuite `SETUP_CODE`.
+4. **Toute première mise en ligne.** Les tables sont créées après la construction des pages : lancer une seconde mise en ligne, ou appeler `/api/cron/reconcile?tout=1` avec `Authorization: Bearer CRON_SECRET`.
 
-En préproduction, le bandeau « Préproduction » est visible, l'indexation est interdite et les clés Stripe réelles sont refusées.
+**Modifier le schéma.** `npm run db:generate`, puis copier le nouveau fichier SQL de `drizzle/` dans `netlify/database/migrations/` avec un préfixe horodaté plus récent que les précédents.
 
-La configuration Netlify suit leur documentation, mais ce projet n'y a pas encore été déployé : prévoir un premier essai en préproduction.
+**Accès.** Le réglage de visibilité se trouve dans Netlify, Project configuration > Access & security. En préproduction, le bandeau « Préproduction » est visible, l'indexation est interdite et les clés Stripe réelles sont refusées.
+
+**Crédits.** La base et les mises en ligne consomment les crédits de l'équipe, partagés entre tous ses sites.
 
 ## Serveur classique
 
@@ -40,5 +43,5 @@ curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://votre-domaine/api/cron
 
 ## Mises à jour et sauvegardes
 
-- Les migrations s'appliquent à chaque build. Essayer d'abord en préproduction.
+- Sur Netlify, les migrations s'appliquent à chaque mise en ligne ; ailleurs, avec `npm run db:migrate`. Essayer d'abord en préproduction.
 - Activer les sauvegardes automatiques de la base et **tester une restauration**. Les images ajoutées dans l'administration sont dans la base : elles sont sauvegardées avec elle.
