@@ -9,7 +9,7 @@ import type { Account, Category } from '../../core/types';
 import { normalizeUrl, TRASH_DAYS, type AccountInput } from '../../core/vault/accounts';
 import { isUnresolved } from '../../core/vault/guard';
 import { KeyguardError } from '../../core/errors';
-import { ago, CATEGORIES, date, dateTime, errorText, ISSUES, relative } from '../messages';
+import { ago, CATEGORIES, date, dateTime, errorText, fold, ISSUES, relative } from '../messages';
 import { nav, useNav } from '../nav';
 import { session, useOpen, useSession } from '../session';
 import { Avatar, Button, Confirm, Empty, Field, IconButton, LevelBadge, Modal, Note, PasswordInput, SecretValue, StrengthMeter, useNow } from '../ui/kit';
@@ -32,7 +32,6 @@ export function VaultPage() {
   const health = new Map(s.health().accounts.map(h => [h.account.id, h]));
   const all = vault.list('accounts');
   const live = all.filter(a => !a.deletedAt), trash = all.filter(a => a.deletedAt);
-  const fold = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const list = (filter === 'trash' ? trash : live).filter(a => {
     if (filter === 'favorite' && !a.favorite) return false;
     if (filter === 'attention' && !health.get(a.id)?.issues.length) return false;

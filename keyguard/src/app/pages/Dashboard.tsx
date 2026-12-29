@@ -3,6 +3,7 @@ import { ISSUES, plural, relative, dateTime } from '../messages';
 import { nav } from '../nav';
 import { useOpen, useSession } from '../session';
 import { Horizon, ScoreDial, StrengthBar } from '../ui/charts';
+import { Tryout } from '../ui/tryout';
 import { Avatar, Button, Empty, StatusBadge, useNow } from '../ui/kit';
 
 export function Dashboard() {
@@ -30,6 +31,7 @@ export function Dashboard() {
   return (
     <div className="page">
       <h1>Dashboard</h1>
+      <Tryout />
       <section className="overview" aria-labelledby="ov">
         <ScoreDial score={h.score} />
         <div className="overview-body">

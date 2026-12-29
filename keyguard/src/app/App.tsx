@@ -1,4 +1,4 @@
-import { Bell, FlaskConical, KeyRound, LayoutDashboard, Lock, RefreshCw, Settings as Cog, ShieldCheck, Wand2, X } from 'lucide-react';
+import { Bell, FlaskConical, KeyRound, LayoutDashboard, Lock, RefreshCw, Search, Settings as Cog, ShieldCheck, Wand2, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ago, describeNotification } from './messages';
 import { Dashboard } from './pages/Dashboard';
@@ -12,6 +12,7 @@ import { nav, useNav, type Page } from './nav';
 import { session, useOpen, useSession } from './session';
 import { Button, Empty, IconButton, Logo, useNow } from './ui/kit';
 import { RekeyDone } from './ui/rekey';
+import { Palette } from './ui/palette';
 import { RotationDialog } from './ui/rotation';
 
 const PAGES: { id: Page; label: string; short: string; icon: typeof Lock }[] = [
@@ -34,6 +35,11 @@ function Shell() {
   const { page, rotating } = useNav();
   const main = useRef<HTMLElement>(null);
   useEffect(() => { main.current?.scrollTo(0, 0); }, [page]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k' && (session.palette || !document.querySelector('dialog[open]'))) { e.preventDefault(); if (session.palette) session.closePalette(); else session.openPalette(); } };
+    addEventListener('keydown', key);
+    return () => { removeEventListener('keydown', key); session.palette = false; };
+  }, []);
   const attention = vault.list('accounts').filter(a => !a.deletedAt && (a.rotation.state === 'requires_action' || a.rotation.state === 'failed')).length;
   const name = vault.settings.profile.name;
 
@@ -58,7 +64,7 @@ function Shell() {
         <div className="topbar">
           <span className="brand small"><Logo size={24} /></span>
           {s.demo ? <p className="demo"><FlaskConical size={15} /><span>Démo : comptes et services fictifs, effacés à la fermeture.</span> <button type="button" onClick={() => void s.leaveDemo()}>Quitter<span className="wide-only"> la démo</span></button></p> : <span />}
-          <div className="row tools"><Bells /><IconButton label="Verrouiller" className="only-mobile" onClick={() => void s.lock('user')}><Lock size={17} /></IconButton></div>
+          <div className="row tools"><button type="button" className="quick" onClick={s.openPalette}><Search size={16} /><span>Rechercher</span><kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd></button><Bells /><IconButton label="Verrouiller" className="only-mobile" onClick={() => void s.lock('user')}><Lock size={17} /></IconButton></div>
         </div>
         <main ref={main} key={page}>
           {page === 'dashboard' && <Dashboard />}
@@ -70,6 +76,7 @@ function Shell() {
         </main>
       </div>
       {s.newRecoveryCode && <RekeyDone />}
+      {s.palette && <Palette pages={PAGES.map(p => ({ id: p.id, label: p.label, icon: p.icon, go: () => nav.go(p.id) }))} onClose={s.closePalette} />}
       {rotating && <RotationDialog key={rotating} accountId={rotating} onClose={() => nav.rotate(null)} />}
     </div>
   );

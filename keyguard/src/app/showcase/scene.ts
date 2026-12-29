@@ -117,16 +117,27 @@ export function createScene(canvas: HTMLCanvasElement, password: string, world: 
       onHole({ path: `path("M${at(0.21 * k, -0.39 * k)}L${at(nx, ny)}A${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${at(-nx, ny)}L${at(-0.21 * k, -0.39 * k)}Z")` });
     } else onHole(null);
   };
-  const loop = (now: number) => { id = 0; draw(now); if (visible && !still) id = requestAnimationFrame(loop); };
+  // Un appareil lent dessine moins de points plutôt que de saccader. Mesure sur 40 images, sans compter les pauses.
+  let sharp = 1, frames = 0, spent = 0, before = 0;
+  const pace = (now: number) => {
+    const d = now - before; before = now;
+    if (d > 250) { frames = spent = 0; return; }
+    spent += d;
+    if (++frames < 40) return;
+    if (spent / frames > 24 && sharp > 0.45) { sharp *= 0.75; fit(); }
+    frames = spent = 0;
+  };
+  const loop = (now: number) => { id = 0; if (!still) pace(now); draw(now); if (visible && !still) id = requestAnimationFrame(loop); };
   const wake = () => { id ||= requestAnimationFrame(loop); };
 
+  const fit = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, w < 700 ? 1.75 : 2) * sharp); renderer.setSize(w, h, false); };
   const resize = new ResizeObserver(() => {
     w = canvas.clientWidth || 1; h = canvas.clientHeight || 1; camera.aspect = w / h; camera.updateProjectionMatrix();
     const r = free(), top = canvas.getBoundingClientRect(); // la place que le texte laisse au cadenas
     Object.assign(area, { x: r.left - top.left + r.width / 2, y: r.top - top.top + r.height / 2, w: r.width, h: r.height, tight: r.width < 900 });
     const unit = Math.min(r.height * 0.86 / 3.35, r.width * 0.46 / 2.4); // pixels par unité
     far = h / unit / (2 * Math.tan(Math.PI / 12));
-    renderer.setPixelRatio(Math.min(devicePixelRatio, w < 700 ? 1.75 : 2)); renderer.setSize(w, h, false); wake();
+    fit(); wake();
   });
   resize.observe(canvas);
   const seen = new IntersectionObserver(([e]) => { visible = e!.isIntersecting; if (visible) wake(); }); seen.observe(canvas);

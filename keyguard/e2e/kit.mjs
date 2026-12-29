@@ -2,7 +2,10 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
-export const { chromium } = createRequire(import.meta.url)('playwright');
+const playwright = createRequire(import.meta.url)('playwright');
+export const { chromium } = playwright;
+/** `BROWSER=webkit` (moteur de Safari) ou `firefox` : utilisé par e2e/browsers.mjs. */
+export const engine = process.env.BROWSER ?? "chromium", launcher = playwright[engine], devices = playwright.devices;
 export const root = fileURLToPath(new URL('..', import.meta.url));
 export const shots = process.env.E2E_SHOTS;
 export const master = () => `girafe-violon-${Math.random().toString(36).slice(2, 10)}-tunnel`;

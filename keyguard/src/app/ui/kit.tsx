@@ -60,7 +60,7 @@ export function Segmented<T extends string>({ value, options, onChange, label }:
   );
 }
 
-export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Modal({ title, onClose, children, wide, className = '' }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   // Au clavier ou au lecteur d'écran, fermer doit ramener à l'endroit d'où l'on vient. React retire la fenêtre avant que le navigateur ne le fasse.
   useLayoutEffect(() => {
@@ -69,7 +69,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
     return () => { d.close(); if (from instanceof HTMLElement && from.isConnected) from.focus(); };
   }, []);
   return (
-    <dialog ref={ref} className={wide ? 'modal wide' : 'modal'} aria-label={title}
+    <dialog ref={ref} className={`modal ${wide ? 'wide' : ''} ${className}`} aria-label={title}
       onCancel={e => { e.preventDefault(); onClose(); }} onPointerDown={e => { if (e.target === ref.current) onClose(); }}>
       <div className="modal-in">
         <header><h2>{title}</h2><IconButton label="Fermer" onClick={onClose}><X size={18} /></IconButton></header>

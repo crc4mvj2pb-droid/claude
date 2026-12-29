@@ -160,3 +160,6 @@ export function describeFinding(f: Finding): { text: string; meta: string } {
 }
 const details = (b: { dataClasses: string[]; verified: boolean }, at: number) =>
   `${b.dataClasses.length ? `Exposés : ${b.dataClasses.slice(0, 6).map(dataClass).join(', ')}. ` : ''}${b.verified ? '' : 'Fuite non vérifiée par la source. '}Repérée le ${date(at)}`;
+
+/** Pour comparer sans tenir compte des accents ni des majuscules. */
+export const fold = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

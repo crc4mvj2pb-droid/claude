@@ -1,5 +1,5 @@
 /** Suivi d'une rotation et résolution des situations en suspens. */
-import { Check, CircleHelp, ExternalLink, FlaskConical, LoaderCircle, Minus, RefreshCw, RotateCw, X } from 'lucide-react';
+import { ArrowRight, Check, CircleHelp, ExternalLink, FlaskConical, KeyRound, LoaderCircle, Minus, RefreshCw, RotateCw, X } from 'lucide-react';
 import { useState } from 'react';
 import type { Behavior } from '../../core/demo/services';
 import type { Account, Operation, Secret } from '../../core/types';
@@ -19,6 +19,21 @@ export function StepList({ op }: { op: Operation }) {
         return <li key={s.id} className={s.status}><i>{I && <I size={13} className={s.status === 'running' ? 'spin' : ''} />}</i><span>{STEPS[s.id]}</span><em>{WORD[s.status]}</em></li>;
       })}
     </ol>
+  );
+}
+
+/** Où en sont les deux mots de passe. L'ancien ne s'efface que lorsque le nouveau est prouvé, comme dans le coffre. */
+function Swap({ op }: { op: Operation }) {
+  const step = (id: string) => op.steps.find(s => s.id === id)?.status;
+  const won = op.status === 'success', made = step('generate') === 'done', busy = op.status === 'in_progress';
+  const link = busy && (step('attempt') === 'running' || step('verify') === 'running');
+  const Tile = ({ name, state, tone }: { name: string; state: string; tone: string }) => <div className={`swap-key ${tone}`}><KeyRound size={26} /><b>{name}</b><small>{state}</small></div>;
+  return (
+    <div className="swap">
+      <Tile name="Ancien" state={won ? 'Retiré' : 'En place'} tone={won ? 'off' : 'ok'} />
+      <span className={link ? 'swap-link on' : 'swap-link'} aria-hidden="true"><i /><ArrowRight size={18} /></span>
+      <Tile name="Nouveau" state={won ? 'En place, vérifié' : !made ? 'En préparation' : busy ? 'Pas encore prouvé' : 'Écarté'} tone={won ? 'ok' : made && busy ? 'doubt' : 'off'} />
+    </div>
   );
 }
 
@@ -142,7 +157,7 @@ export function RotationDialog({ accountId, onClose }: { accountId: string; onCl
           <p>L’ancien mot de passe reste dans le coffre tant que le nouveau n’est pas confirmé.</p>
           <BehaviorPicker account={a} />
         </>}
-        {op && <><div className="row between"><StatusBadge status={op.status} /><span className="muted">{dateTime(op.startedAt)}</span></div><StepList op={op} /></>}
+        {op && <><div className="row between"><StatusBadge status={op.status} /><span className="muted">{dateTime(op.startedAt)}</span></div>{!pending && op.resolvedWith !== 'old' && <Swap op={op} />}<StepList op={op} /></>}
         {op?.status === 'success' && <Note tone="good">{op.confirmedBy === 'user' ? 'Vous avez confirmé le nouveau mot de passe.' : 'Connexion réussie avec le nouveau mot de passe.'} C’est désormais votre identifiant principal.</Note>}
         {op?.resolvedWith === 'old' && <Note>L’ancien mot de passe est confirmé et reste votre identifiant principal.</Note>}
         {pending && op && <ResolvePanel account={a} />}

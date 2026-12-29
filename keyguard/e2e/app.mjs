@@ -46,6 +46,18 @@ const cdp = await ctx.newCDPSession(p); await cdp.send('WebAuthn.enable');
 await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true, automaticPresenceSimulation: true } });
 const M = master();
 let code;
+await step('recherche rapide au clavier', async () => {
+  await go(p, 'dashboard'); await p.keyboard.press('Control+k'); const box = p.getByRole('combobox', { name: 'Rechercher un compte' }); await box.waitFor(); await box.fill('ba');
+  const first = await p.locator('.palette [aria-selected=true] b').textContent(); if (first !== 'Banque Alméria') throw new Error(`premier résultat : ${first}`);
+  await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowUp'); await shot(p, 'palette'); await p.keyboard.press('Enter'); await p.locator('.detail h2', { hasText: 'Banque Alméria' }).waitFor();
+  await p.keyboard.press('Control+k'); await box.fill('zzzz'); await p.getByText('Rien ne correspond').waitFor(); await p.keyboard.press('Escape'); if (await p.locator('.palette').count()) throw new Error('toujours ouverte');
+  await go(p, 'dashboard'); await p.locator('.tryout .done', { hasText: 'Retrouver un compte' }).waitFor();
+});
+await step('parcours de la démo : le score monte vraiment', async () => {
+  const score = async () => +(await p.locator('.dial').getAttribute('aria-label')).match(/\d+/)[0]; const before = await score();
+  await p.getByRole('button', { name: /Faire monter le score/ }).click(); await p.getByRole('button', { name: 'Lancer la rotation' }).click(); await p.locator('dialog .status.success').waitFor(); await p.locator('.swap-key.ok', { hasText: 'Nouveau' }).waitFor(); await shot(p, 'swap'); await p.keyboard.press('Escape');
+  await go(p, 'dashboard'); await p.locator('.tryout .done', { hasText: 'Faire monter le score' }).waitFor(); const after = await score(); if (after <= before) throw new Error(`${before} → ${after}`); await p.waitForTimeout(1000); await shot(p, 'tryout');
+});
 await step('filtres du coffre entiers sur un écran peu haut', async () => { await go(p, 'vault'); const old = p.viewportSize(); await p.setViewportSize({ width: 1280, height: 700 }); const h = await p.locator('.chips').first().evaluate(e => e.clientHeight); await p.setViewportSize(old); if (h < 40) throw new Error(`hauteur ${h}`); });
 await step('création', async () => { await btn('Quitter').click(); await btn('Créer mon coffre').first().click(); await p.getByLabel('Mot de passe maître', { exact: true }).fill(M); await p.getByLabel('Saisissez-le à nouveau').fill(M); await shot(p, 'create'); await btn('Créer le coffre').click(); await p.locator('.recovery').waitFor(); code = (await p.locator('.recovery span').allTextContents()).join('-'); await shot(p, 'kit'); await p.locator('input.mono').fill(code.slice(-4)); await btn('Ouvrir mon coffre').click(); await p.getByText('Votre coffre est prêt').waitFor(); });
 await step('ajout', async () => { await go(p, 'vault'); await btn('Ajouter').first().click(); await p.getByLabel('Nom du service').fill('Exemple'); await p.getByLabel('Site web').fill('javascript:alert(1)'); await p.getByText('Adresse non valide').waitFor(); await p.getByLabel('Site web').fill('exemple.fr'); await btn('Générer').click(); await shot(p, 'add'); await btn('Ajouter au coffre').click(); await p.locator('.detail h2', { hasText: 'Exemple' }).waitFor(); });

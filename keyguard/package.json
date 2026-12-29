@@ -1,6 +1,6 @@
 {
   "name": "keyguard",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,6 +13,7 @@
     "build:extension": "vite build --mode extension",
     "server": "node server/keyguard-server.mjs",
     "e2e": "node e2e/app.mjs && node e2e/sync.mjs && node e2e/breach.mjs && node e2e/offline.mjs && node e2e/a11y.mjs && node e2e/landing.mjs",
+    "e2e:browsers": "node e2e/browsers.mjs",
     "capture": "node scripts/capture.mjs",
     "e2e:extension": "node e2e/extension.mjs"
   },

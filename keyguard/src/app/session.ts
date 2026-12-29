@@ -52,6 +52,10 @@ class Session {
   recoveryCode: string | null = null;
   /** Après un changement de clé : affiché une seule fois, puis oublié. */
   newRecoveryCode: string | null = null;
+  /** Recherche rapide ouverte, et repères du parcours de la démo. */
+  palette = false;
+  paletteUsed = false;
+  tryoutHidden = false;
   hasVault = false;
   hasPasskey = false;
   blockedUntil = 0;
@@ -78,6 +82,8 @@ class Session {
   subscribe = (fn: () => void) => { this.listeners.add(fn); return () => { this.listeners.delete(fn); }; };
   snapshot = () => this.version;
   refresh = () => this.bump();
+  openPalette = () => { if (this.phase === 'open') { this.palette = true; this.bump(); } };
+  closePalette = () => { this.palette = false; this.paletteUsed = true; this.bump(); };
   private bump = () => { this.version++; for (const l of this.listeners) l(); };
 
   get storage(): StoragePort { return this.demoState?.storage ?? this.real; }
@@ -138,7 +144,7 @@ class Session {
     const storage = new MemoryStorage();
     const hub = new DemoServiceHub();
     const password = generatePassword(PRESETS.strong);
-    this.demoState = { storage, hub, password };
+    this.demoState = { storage, hub, password }; this.tryoutHidden = this.paletteUsed = false;
     this.demo = true;
     const { vault } = await Vault.create(storage, password);
     await seedDemo(vault, hub);

@@ -22,3 +22,24 @@ jobs:
       - run: npm run e2e
       - run: npm run build:extension && npm run e2e:extension
         env: { KEYGUARD_E2E_HOSTS: 'http://127.0.0.1/*' }
+  navigateurs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { moteur: [webkit, firefox] }
+    defaults:
+      run:
+        working-directory: keyguard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: keyguard/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps ${{ matrix.moteur }}
+      - run: mkdir -p shots && node e2e/browsers.mjs
+        env: { BROWSER: '${{ matrix.moteur }}', E2E_SHOTS: shots }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'ecrans-${{ matrix.moteur }}', path: keyguard/shots, retention-days: 7 }
