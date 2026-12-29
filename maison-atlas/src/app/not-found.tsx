@@ -1,0 +1,2 @@
+import Link from "next/link";
+export default function NotFound() { return <main className="wrap grid min-h-dvh content-center gap-7"><h1 className="max-w-[14ch] text-[clamp(2.8rem,8vw,8rem)] leading-[0.95] font-[210]">Cette adresse n'est sur aucune carte.</h1><p className="flex flex-wrap gap-8 text-xl"><Link href="/" className="link">Accueil</Link><Link href="/collection" className="link">La collection</Link></p></main>; }

@@ -1,0 +1,8 @@
+import { reconcile } from "@/lib/orders";
+import { sameString } from "@/lib/security";
+export const dynamic = "force-dynamic";
+export async function GET(req: Request) {
+  const s = process.env.CRON_SECRET;
+  if (!s || !sameString(req.headers.get("authorization") ?? "", `Bearer ${s}`)) return new Response("Non autorisé", { status: 401 });
+  return Response.json(await reconcile());
+}
