@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { animate, useMotionValue, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { animate, useMotionValue, useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { world, worldVars } from "@/lib/worlds";
 import { useDiscover } from "./destinations";
 import { RevealPhoto, useInView } from "./reveal";
@@ -23,8 +23,13 @@ function Cell({ a, price, on, set, eager }: { a: Actor; price?: string; on: bool
   const { playing } = useStage();
   const handlers = useDiscover(useEnter(a, bottle, angle), on, set);
   useEffect(() => { if (still || playing) return; const c = animate(angle, on ? g[1] : g[0], { duration: on ? 1.9 : 1, ease: [0.2, 0.7, 0.15, 1] }); return () => c.stop(); }, [on, still, playing, angle, g]);
+  const follow = (e: PointerEvent) => { if (still || playing || !on || e.pointerType !== "mouse") return; const r = e.currentTarget.getBoundingClientRect(); animate(angle, ((e.clientX - r.left) / r.width - 0.5) * 36, { duration: 0.9, ease: "easeOut" }); };
+  const back = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(back.current), []);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
+  useMotionValueEvent(scrollYProgress, "change", (t) => { if (!still && !playing && !on && window.matchMedia("(hover: none)").matches) { angle.stop(); angle.set((t - 0.5) * 44); clearTimeout(back.current); back.current = setTimeout(() => animate(angle, 0, { duration: 0.9, ease: "easeOut" }), 180); } }); // puis il revient de face
   return (
-    <li ref={ref} className="relative isolate border-b border-line md:border-r">
+    <li ref={ref} onPointerMove={follow} className="relative isolate border-b border-line md:border-r">
       <Link href={`/parfums/${a.slug}`} {...handlers} style={worldVars(w)} data-on={on}
         className="relative flex h-[min(82svh,46rem)] min-h-[32rem] flex-col justify-between overflow-hidden p-6 outline-offset-[-6px] transition-colors duration-700 md:p-8" >
         <div className="absolute inset-0 -z-10">

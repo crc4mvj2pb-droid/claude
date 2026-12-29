@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { euro, promoError, totals, type PromoLike } from "../../src/lib/money.ts";
 import { hashPassword, verifyPassword } from "../../src/lib/password.ts";
 import { can, isStaff } from "../../src/lib/permissions.ts";
+import { QUESTIONS, rank } from "../../src/lib/trouver.ts";
 import { slugify } from "../../src/lib/journal.ts";
 const promo = (p: Partial<PromoLike> = {}): PromoLike => ({ type: "percent", value: 10, minSubtotalCents: 0, startsAt: null, endsAt: null, maxUses: null, uses: 0, active: true, ...p });
 const L = [{ unitCents: 9500, quantity: 2 }], R = { priceCents: 690, freeFromCents: 15000 };
@@ -32,3 +33,10 @@ test("permissions par rôle", () => {
   assert.ok(can("editor", "content")); assert.equal(can("editor", "orders"), false); assert.equal(can("editor", "customers"), false); assert.ok(can("admin", "team"));
 });
 test("adresses des articles", () => assert.equal(slugify("L'été à São Paulo : œuvre n° 1 !"), "l-ete-a-sao-paulo-oeuvre-n-1"));
+test("trouver mon parfum : chaque ville peut être le résultat, la matière choisie pèse", () => {
+  const V = ["paris", "london", "rome", "tokyo", "mexico", "new-york"], [a, b, c] = QUESTIONS, seen: Record<string, number> = {};
+  for (const x of a!.choices) for (const y of b!.choices) for (const z of c!.choices) { const w = rank([x.id, y.id, z.id], V)[0]!.slug; seen[w] = (seen[w] ?? 0) + 1; }
+  for (const v of V) assert.ok((seen[v] ?? 0) >= 10, `${v} : ${seen[v]}`);
+  assert.equal(rank(["matin", "petale", "douceur"], V)[0]!.slug, "tokyo");
+  assert.equal(rank(["matin", "petale", "douceur"], ["paris", "rome"])[0]!.slug, "rome");
+});

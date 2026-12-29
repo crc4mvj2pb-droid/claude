@@ -8,6 +8,7 @@ import { toActor } from "@/lib/actor";
 import { listProducts } from "@/lib/catalog";
 import { SITE_URL } from "@/lib/env";
 import { getSettings } from "@/lib/settings";
+import { QUESTIONS } from "@/lib/trouver";
 import { RENDERED } from "@/lib/worlds";
 
 export const revalidate = 3600;
@@ -29,6 +30,10 @@ export default async function Home() {
       <Rise as="h2" className="text-[clamp(2.3rem,5vw,5.4rem)] leading-[1.02] font-[210] md:col-span-9">{home.philosophyTitle}</Rise>
       <Rise className="grid gap-6 text-xl leading-relaxed font-light md:col-span-5 md:col-start-7">{home.philosophyText.split(/\n{2,}/).map((t) => <p key={t}>{t}</p>)}<p><Link href="/histoire" className="link">Notre histoire</Link></p></Rise>
     </section>
+    {rendered.length > 0 && <section aria-labelledby="trouver" className="wrap grid gap-x-[6vw] gap-y-10 pb-[22vh] md:grid-cols-[1fr_1.2fr] md:items-end">
+      <Rise className="grid gap-5"><h2 id="trouver" className="max-w-[11ch] text-[clamp(2.7rem,6.6vw,7rem)] leading-[0.98] font-[210]">{QUESTIONS[0]!.title}</h2><p className="max-w-[34ch] text-xl font-light">Répondez, deux autres questions suivent. Au bout, un seul flacon.</p></Rise>
+      <ul>{QUESTIONS[0]!.choices.map((c) => <li key={c.id} className="border-b border-line first:border-t"><Link href={`/trouver?heure=${c.id}`} className="block py-4 text-[clamp(1.6rem,2.8vw,2.8rem)] leading-tight font-[250] transition-[padding] duration-500 ease-atlas hover:pl-5 focus-visible:pl-5">{c.label}</Link></li>)}</ul>
+    </section>}
     <section aria-label="Les flacons" className="wrap grid gap-y-16 pb-[20vh] md:grid-cols-12">
       {big.map((p, i) => (
         <Rise key={p.slug} className={layout[i]}>

@@ -45,7 +45,7 @@ const achat = async () => {
   });
   await test("commande : champs vérifiés, saisie conservée, frais selon le pays", async () => {
     await p.goto(`${SITE}/paiement`); await p.getByLabel("Prénom").fill("Ana"); await p.getByRole("button", { name: /Commander et payer/ }).click(); await see(p, /Saisissez une adresse email valide/); assert.equal(await p.getByLabel("Prénom").inputValue(), "Ana");
-    await p.getByLabel("Pays").selectOption("BE"); await see(p, /^14,90\s€$/); await p.getByLabel("Pays").selectOption("FR"); await see(p, /Commander et payer 171\s€/);
+    await p.getByLabel("Pays").selectOption("BE"); await see(p, /^6,90\s€$/); await p.getByLabel("Pays").selectOption("FR"); await see(p, /Commander et payer 171\s€/);
   });
   let number = "";
   await test("paiement : total Stripe exact, stock réservé, confirmation, panier vidé, email", async () => {
@@ -68,6 +68,11 @@ const achat = async () => {
 };
 const incidents = async () => {
   const p = await page();
+  await test("trouver mon parfum : trois réponses, un résultat, ajout au panier", async () => {
+    const q = await page(); await q.goto(`${SITE}/trouver?heure=matin`); await see(q, "Question 2 sur 3");
+    await q.getByRole("button", { name: "Un pétale" }).click(); await q.getByRole("button", { name: "Une douceur" }).click(); await q.locator('[data-result="tokyo"]').waitFor();
+    await q.getByRole("button", { name: /^Ajouter 50 ml/ }).click(); await q.locator("[data-count]").first().waitFor(); assert.equal(await q.locator("[data-count]").first().textContent(), "1"); await q.context().close();
+  });
   await test("retour en arrière : panier intact, ancien stock rendu, nouvelle session", async () => {
     await add(p, "london"); const b = await stock("MA-002-50"); await buy(p, "leo@example.test"); await p.click("#retour"); await see(p, /Rien n'a été débité/); await fill(p, "leo@example.test"); await p.getByRole("button", { name: /Commander et payer/ }).click(); await p.waitForURL(/localhost:4242/); assert.equal(await stock("MA-002-50"), b - 1);
   });

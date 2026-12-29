@@ -4,7 +4,7 @@ export type FormState = { ok?: boolean; message?: string; errors?: Record<string
 const text = (label: string, max: number, min = 1) => z.string().trim().min(min, min > 1 ? `${label} : ${min} caractères au minimum.` : `${label} : ce champ est nécessaire.`).max(max, `${label} : ${max} caractères au maximum.`);
 export const email = z.string().trim().toLowerCase().max(200).pipe(z.email("Saisissez une adresse email valide, par exemple nom@exemple.fr."));
 export const password = z.string().min(10, "10 caractères au minimum.").max(200);
-export const COUNTRIES: Record<string, string> = { FR: "France", BE: "Belgique", LU: "Luxembourg", DE: "Allemagne", NL: "Pays-Bas", ES: "Espagne", IT: "Italie", PT: "Portugal", AT: "Autriche", IE: "Irlande" };
+export const COUNTRIES: Record<string, string> = { FR: "France", DE: "Allemagne", AT: "Autriche", BE: "Belgique", BG: "Bulgarie", CY: "Chypre", HR: "Croatie", DK: "Danemark", ES: "Espagne", EE: "Estonie", FI: "Finlande", GR: "Grèce", HU: "Hongrie", IE: "Irlande", IT: "Italie", LV: "Lettonie", LT: "Lituanie", LU: "Luxembourg", MT: "Malte", NL: "Pays-Bas", PL: "Pologne", PT: "Portugal", CZ: "République tchèque", RO: "Roumanie", SK: "Slovaquie", SI: "Slovénie", SE: "Suède" };
 
 export const addressSchema = z.object({
   firstName: text("Prénom", 80), lastName: text("Nom", 80), line1: text("Adresse", 160), line2: z.string().trim().max(160).optional(),

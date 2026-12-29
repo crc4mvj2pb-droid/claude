@@ -42,8 +42,10 @@ export function Destinations({ actors }: { actors: Actor[] }) {
     if (!still) { angle.jump(k % 2 ? 17 : -17); animate(angle, k % 2 ? -9 : 9, { duration: 2.2, ease: [0.16, 0.8, 0.2, 1] }); }
   };
 
+  const follow = (e: PointerEvent) => { if (still || playing || active === null || e.pointerType !== "mouse") return; animate(angle, (e.clientX / window.innerWidth - 0.5) * 36, { duration: 1.1, ease: "easeOut" }); };
+
   return (
-    <section ref={ref} id="destinations" className="relative isolate min-h-[100svh] overflow-hidden transition-colors duration-700" style={{ color: w ? "#f7f2e8" : undefined }}
+    <section ref={ref} id="destinations" onPointerMove={follow} className="relative isolate min-h-[100svh] overflow-hidden transition-colors duration-700" style={{ color: w ? "#f7f2e8" : undefined }}
       onPointerLeave={(e) => { if (e.pointerType === "mouse") choose(null); }} data-active={active !== null ? cur.slug : "repos"}>
       {near && actors.map((a, k) => (
         <RevealPhoto key={a.slug} on={active === k} src={a.image} alt="" kind={world(a.slug).reveal} sizes="100vw" className="-z-10">

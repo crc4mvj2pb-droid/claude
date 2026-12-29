@@ -18,9 +18,9 @@ Rien ici ne peut être décidé à votre place. L'administration affiche la mêm
 - [ ] Emballages : éco-contribution et logo de tri
 
 ## Commerce
-- [ ] ● Prix définitifs. **95 € et 145 € sont provisoires**
+- [x] Prix définitifs : 95 € (50 ml) et 145 € (100 ml)
 - [ ] ● Stocks réels. **24 et 12 par format sont fictifs**
-- [ ] ● Livraison. **6,90 €, 14,90 € et la gratuité dès 150 € sont provisoires**, les délais manquent
+- [ ] ● Livraison. 6,90 € en France et dans toute l'Union européenne. **La gratuité dès 150 € en France est à confirmer**, les délais manquent
 - [ ] Transporteur acceptant les produits alcoolisés
 - [ ] Politique pour les flacons ouverts et les frais de retour
 

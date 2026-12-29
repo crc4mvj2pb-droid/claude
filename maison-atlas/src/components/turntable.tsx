@@ -34,7 +34,9 @@ export function Turntable({ slug, angle, set = "s", load = false, alt, priority,
   const canvas = useRef<HTMLCanvasElement>(null), still = useRef<HTMLDivElement>(null);
   const sheets = useRef<HTMLImageElement[] | null>(null), ready = useRef(false);
 
-  const draw = (deg: number) => {
+  const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const draw = (deg: number, settled = false) => {
     const c = canvas.current, s = sheets.current, st = still.current;
     if (!c || !st) return;
     const a = ((deg % 360) + 360) % 360, front = a < 0.4 || a > 359.6;
@@ -54,12 +56,14 @@ export function Turntable({ slug, angle, set = "s", load = false, alt, priority,
       ctx.globalAlpha = alpha; ctx.drawImage(im, (q % g.cols) * g.w, Math.floor(q / g.cols) * g.h, g.w, g.h, 0, 0, g.w, g.h);
     };
     ctx.globalCompositeOperation = "source-over"; ctx.clearRect(0, 0, g.w, g.h);
-    if (next - ANGLES[i]! <= 2) { ctx.globalCompositeOperation = "lighter"; put(i, 1 - f); put(i + 1, f); } // interpolation linéaire exacte
+    if (next - ANGLES[i]! <= 2 && !settled) { ctx.globalCompositeOperation = "lighter"; put(i, 1 - f); put(i + 1, f); } // interpolation linéaire exacte
     else put(f < 0.5 ? i : i + 1, 1);
     c.style.opacity = "1"; st.style.opacity = "0";
   };
 
-  useMotionValueEvent(angle, "change", draw);
+  // À l'arrêt, une seule vue nette : le fondu entre deux vues ne sert qu'au mouvement.
+  useMotionValueEvent(angle, "change", (v) => { draw(v); clearTimeout(rest.current); rest.current = setTimeout(() => draw(angle.get(), true), 90); });
+  useEffect(() => () => clearTimeout(rest.current), []);
   useLayoutEffect(() => { if (seed) draw(angle.get()); }); // avant le premier affichage
   useEffect(() => {
     if (!load) return;

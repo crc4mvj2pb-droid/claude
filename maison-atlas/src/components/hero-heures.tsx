@@ -13,7 +13,7 @@ export function HeroHeures({ heures, slogan, cta }: { heures: Heure[]; slogan: s
   const start = Math.max(0, list.findIndex((h) => h.slug === "rome"));
   const [i, setI] = useState(start);
   const [ready, setReady] = useState(false);
-  const root = useRef<HTMLElement>(null), moved = useRef(0);
+  const root = useRef<HTMLElement>(null), moved = useRef(0), swipe = useRef<number | null>(null);
   const cur = list[i]!, dark = NIGHT.has(cur.slug);
 
   useEffect(() => { // les cinq autres lumières ne se chargent qu'une fois la première affichée
@@ -29,14 +29,20 @@ export function HeroHeures({ heures, slogan, cta }: { heures: Heure[]; slogan: s
     return () => { io.disconnect(); delete document.body.dataset.hero; };
   }, [dark]);
 
+  const step = (d: number) => { setReady(true); setI((k) => Math.min(list.length - 1, Math.max(0, k + d))); };
   const move = (e: PointerEvent) => {
+    if (swipe.current !== null) { // au doigt : chaque glissement change d'heure
+      const dx = e.clientX - swipe.current;
+      if (Math.abs(dx) > 56) { step(dx < 0 ? 1 : -1); swipe.current = e.clientX; }
+      return;
+    }
     if (e.pointerType !== "mouse" || (moved.current += Math.abs(e.movementX)) < 60) return; // un geste, pas un frôlement
     const r = root.current!.getBoundingClientRect();
     setI(Math.min(list.length - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * list.length))));
   };
 
   return (
-    <section ref={root} onPointerMove={move} aria-label="Accueil" className={`relative h-[100svh] min-h-[36rem] overflow-hidden transition-colors duration-1000 ${dark ? "bg-[#2a2318] text-ivory" : "bg-[#d9d1c3] text-ink"}`}>
+    <section ref={root} onPointerMove={move} onPointerDown={(e) => { if (e.pointerType !== "mouse" && !(e.target as Element).closest("input")) swipe.current = e.clientX; }} onPointerUp={() => { swipe.current = null; }} onPointerCancel={() => { swipe.current = null; }} aria-label="Accueil" className={`relative touch-pan-y h-[100svh] min-h-[36rem] overflow-hidden transition-colors duration-1000 ${dark ? "bg-[#2a2318] text-ivory" : "bg-[#d9d1c3] text-ink"}`}>
       {/* Mobile : le flacon entier, posé dans un prolongement flou de sa propre lumière */}
       {list.map((h, k) => (k === start || ready) && (
         <div key={h.slug} aria-hidden={k !== i} className={`absolute inset-0 transition-opacity duration-[1400ms] ease-atlas ${k === i ? "opacity-100" : "opacity-0"}`}>

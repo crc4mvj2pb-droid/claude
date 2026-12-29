@@ -1,5 +1,5 @@
 """Post-traitement : assemble les séquences en planches WebP.
-Usage : python studio/pack.py <rendus> <stills> <public/flacons>"""
+Usage : python studio/pack.py <rendus> <stills> <public/flacons> [parfum…]   (un processus par parfum pour aller plus vite)"""
 import sys, os, glob
 import cv2, numpy as np
 from PIL import Image
@@ -21,7 +21,7 @@ def tint(path, slug=None):
 
 if __name__ == "__main__":
     seq, stills, out = sys.argv[1:4]; os.makedirs(out, exist_ok=True)
-    for slug in LIQ:
+    for slug in sys.argv[4:] or LIQ:
         p = f"{stills}/{slug}/000.png"
         if os.path.exists(p):
             im = tint(p, slug); im.save(f"{out}/{slug}.webp", quality=88, method=6)
