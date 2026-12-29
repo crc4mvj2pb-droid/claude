@@ -7,6 +7,7 @@ import { errorText } from '../messages';
 import { session } from '../session';
 import { Button, ColoredSecret, Logo } from '../ui/kit';
 import dashboard from './dashboard.webp';
+import lock from './lock.webp';
 import phoneDashboard from './phone-dashboard.webp';
 import phoneRotation from './phone-rotation.webp';
 import phoneSecurity from './phone-security.webp';
@@ -126,7 +127,7 @@ function Hero({ children }: { children: ReactNode }) {
       });
       scene.current.dive(depth.current);
       canvas.current.dataset.ready = '';
-    }).catch(() => { if (!gone) setFlat(true); }); // pas de WebGL : le logo prend la place
+    }).catch(() => { if (!gone) setFlat(true); }); // pas de WebGL : une image fixe du cadenas prend la place
     return () => { gone = true; scene.current?.dispose(); scene.current = null; };
   }, []);
 
@@ -146,8 +147,8 @@ function Hero({ children }: { children: ReactNode }) {
   return (
     <section className={flat ? 'hero flat' : 'hero'} ref={box} style={{ '--world': world.bg } as CSSProperties}>
       <div className="hero-pin">
-        <div className="hero-free" ref={free}><p className="hero-word" ref={word} aria-hidden="true">{[...'KEYGUARD'].map((c, i) => <span key={i} style={{ animationDelay: `${i * 45}ms` }}>{c}</span>)}</p></div>
-        {flat ? <div className="hero-logo"><Logo size={260} /></div> : <canvas ref={canvas} aria-hidden="true" />}
+        <div className="hero-free" ref={free}><p className="hero-word" ref={word} aria-hidden="true">{[...'KEYGUARD'].map((c, i) => <span key={i} style={{ animationDelay: `${i * 45}ms` }}>{c}</span>)}</p>{flat && <img className="hero-still" src={lock} alt="" />}</div>
+        {!flat && <canvas ref={canvas} aria-hidden="true" />}
         <div className="hero-front" ref={front}>
           <div className="hero-say">
             <h1>Vos mots de passe se renouvellent. Vos accès restent.</h1>

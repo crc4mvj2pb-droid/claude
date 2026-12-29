@@ -11,7 +11,7 @@ import { chromium, go, root, startServer } from '../e2e/kit.mjs';
 const W = 1360, H = 850, out = `${root}/src/app/showcase`, tmp = await mkdtemp(join(tmpdir(), 'kg-cap-'));
 const stop = await startServer(8798, tmp, 'k');
 const proxy = process.env.HTTPS_PROXY && { proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost' } };
-const b = await chromium.launch({ ...proxy });
+const b = await chromium.launch({ ...proxy, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const c = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2.5, ignoreHTTPSErrors: !!proxy }); let p = await c.newPage();
 c.setDefaultTimeout(30000);
 const scenes = { w: W, h: H, spots: {} };
@@ -39,4 +39,9 @@ await go(p, 'security'); await p.getByRole('button', { name: 'Analyser maintenan
 await go(p, 'rotation'); await p.getByRole('button', { name: 'Planning' }).click(); await p.locator('.plan-row', { hasText: 'Pixelane' }).getByRole('button', { name: 'Lancer' }).click(); await p.locator('dialog').getByRole('button', { name: 'Lancer la rotation' }).click();
 await p.locator('dialog .status.requires_action').waitFor(); await p.waitForTimeout(300); await p.locator('dialog .pair').evaluate(e => e.scrollIntoView({ block: 'center' })); await mark('both', p.locator('dialog .pair')); await snap('phone-rotation'); void desk;
 await writeFile(`${out}/scenes.json`, JSON.stringify(scenes)); console.log(JSON.stringify(scenes.phone.spots));
+// Image fixe du cadenas, pour les navigateurs sans 3D : la scène seule, sur fond transparent.
+const lock = await b.newPage({ viewport: { width: 760, height: 900 }, deviceScaleFactor: 2 });
+await lock.goto('http://localhost:8798/'); await lock.locator('canvas[data-ready]').waitFor(); await lock.addStyleTag({ content: 'html, body, .hero { background: none !important } .hero-word, .hero-front, .land-top { visibility: hidden !important }' }); await lock.waitForTimeout(2500);
+await lock.screenshot({ path: `${tmp}/lock.png`, omitBackground: true, clip: await lock.locator('.hero-free').boundingBox() });
+execFileSync('python3', ['-c', 'import sys;from PIL import Image;Image.open(sys.argv[1]).save(sys.argv[2],"WEBP",quality=82,method=6)', `${tmp}/lock.png`, `${out}/lock.webp`]);
 await b.close(); stop();

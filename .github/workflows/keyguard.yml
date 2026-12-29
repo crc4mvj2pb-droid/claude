@@ -38,7 +38,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps ${{ matrix.moteur }}
-      - run: mkdir -p shots && node e2e/browsers.mjs
+      - run: mkdir -p shots && node e2e/browsers.mjs && node e2e/landing.mjs
         env: { BROWSER: '${{ matrix.moteur }}', E2E_SHOTS: shots }
       - uses: actions/upload-artifact@v4
         if: always()
