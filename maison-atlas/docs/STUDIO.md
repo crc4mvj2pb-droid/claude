@@ -10,7 +10,7 @@ Tous les visuels du flacon viennent d'un seul modèle paramétrique, `studio/fla
 | Assemblage | `python studio/pack.py seq stills public/flacons` | planches WebP du site |
 | Décors | `python studio/scenes.py heures <dossier>` et `portrait <dossier> <photos>` | accueil et campagne |
 | Photos | `python studio/photos.py …` | recadrage et étalonnage |
-| Temps réel | `python studio/export_glb.py`, puis `npx gltfpack -i flacon.glb -o public/models/flacon.glb -cc -kn -km -vp 16` | modèle manipulable |
+| Temps réel | `python studio/export_glb.py`, puis `npx gltfpack -i flacon.glb -o public/models/flacon.glb -cc -kn -km -kv -vp 16 -vtf` (`-kv` garde les coordonnées de l'étiquette) | modèle manipulable |
 
 ## Remplacer le flacon
 

@@ -52,7 +52,13 @@ export async function mountViewer(host: HTMLElement, slug: string, o: Opt) {
     Tube: new THREE.MeshPhysicalMaterial({ color: "#d8d3c8", roughness: 0.25, envMapIntensity: 0.6 }),
     Pump: new THREE.MeshStandardMaterial({ color: "#b9b4aa", metalness: 1, roughness: 0.25 }), Collar: new THREE.MeshStandardMaterial({ color: "#c9c4ba", metalness: 1, roughness: 0.2 }),
     Cap: new THREE.MeshPhysicalMaterial({ color: "#0b0a09", roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.12 }),
-    Label: new THREE.MeshStandardMaterial({ map: label, roughness: 0.8, envMapIntensity: o.dark ? 0.72 : 0.58 }),
+    Label: new THREE.MeshStandardMaterial({ map: label, roughness: 0.8, envMap: env.texture, envMapIntensity: o.dark ? 0.8 : 0.66 }),
+  };
+  // Un verre clair se lit par ses bords : ils s'assombrissent sur fond clair, s'éclairent sur fond sombre. Sans cela, la base épaisse se confond avec la page.
+  MAT.Glass!.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace("#include <opaque_fragment>", `#include <opaque_fragment>
+      float rim = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 2.2);
+      ${o.dark ? "gl_FragColor.rgb += vec3(0.30, 0.29, 0.27) * rim;" : "gl_FragColor.rgb *= mix(vec3(1.0), vec3(0.30, 0.33, 0.32), rim * 0.85);"}`);
   };
   const model = gltf.scene, pivot = new THREE.Group();
   model.traverse((n) => { if (n instanceof THREE.Mesh) { const m = MAT[n.name] ?? MAT[n.parent?.name ?? ""]; if (m) n.material = m; if (m === MAT.Liquid) n.renderOrder = 1; } });
