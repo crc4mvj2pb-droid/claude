@@ -17,6 +17,10 @@ describe('pages du site', () => {
     expect(f['sitemap.xml']).toContain('https://coffre.example/mentions-legales.html'); expect(f['.well-known/security.txt']).toMatch(/^Contact: mailto:contact@coffre\.example\nExpires: \d{4}/);
     expect(f._headers).toContain('  X-Content-Type-Options: nosniff'); expect(JSON.stringify(headTags(full))).toContain('https://coffre.example/partage.jpg');
   });
+  it('adresse connue : aucun script ajouté par l’hébergeur ne passe', () => {
+    const csp = { 'Content-Security-Policy': "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'" };
+    expect(siteFiles(full, csp)._headers).toContain("script-src https://coffre.example/assets/ 'wasm-unsafe-eval'"); expect(siteFiles(empty, csp)._headers).toContain("script-src 'self'");
+  });
   it('un particulier anonyme n’est pas nommé', () => {
     const f = siteFiles({ ...full, publisher: { ...full.publisher, name: 'Nom Caché', anonymous: true } }, headers);
     expect(JSON.stringify(f)).not.toContain('Nom Caché');

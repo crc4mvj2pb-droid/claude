@@ -10,6 +10,7 @@ const html = text('dist/index.html'), headers = text('dist/_headers'), ext = jso
 need(ext.version === version && html.includes('Content-Security-Policy'), bad, 'La construction n’est pas à jour : npm run package');
 need(!ext.host_permissions, bad, 'L’extension contient des accès de test : npm run package');
 need(/frame-ancestors 'none'/.test(headers) && /Strict-Transport-Security/.test(headers), bad, 'En-têtes de sécurité absents');
+need(!c.url || headers.includes(`script-src ${c.url.replace(/\/+$/, '')}/assets/`), bad, 'La politique de sécurité laisserait passer les scripts de l’hébergeur : npm run package');
 need(text('CHANGELOG.md').includes(`## ${version}`), bad, `CHANGELOG.md ne parle pas de la version ${version}`);
 for (const f of ['confidentialite.html', 'licences.txt', '404.html', 'partage.jpg', 'sw.js', 'app.webmanifest']) need(existsSync(at(`dist/${f}`)), bad, `dist/${f} absent`);
 

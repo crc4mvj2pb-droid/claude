@@ -79,6 +79,17 @@ export function licences(): string {
   return `KEYGUARD utilise les logiciels et polices ci-dessous. Merci à leurs auteurs.\n\n${[...seen.values()].join(`\n\n${'='.repeat(78)}\n\n`)}\n`;
 }
 
+/**
+ * Certains hébergeurs ajoutent leurs propres scripts à la page (Netlify gratuit : /.netlify/scripts/hud), et `'self'` les
+ * laisserait lire un coffre ouvert. Une fois l'adresse connue, seul le dossier de l'application peut fournir du code.
+ */
+const onlyOurScripts = (h: Record<string, string>, url: string) => {
+  const k = 'Content-Security-Policy', from = "script-src 'self'";
+  if (!url || !h[k]) return h;
+  if (!h[k].includes(from)) throw new Error('script-src introuvable');
+  return { ...h, [k]: h[k].replace(from, `script-src ${url}/assets/`) };
+};
+
 export function siteFiles(c: SiteConfig, headers: Record<string, string>): Record<string, string> {
   const url = base(c), pages = ['', 'confidentialite.html', ...(hasLegal(c) ? ['mentions-legales.html'] : [])];
   return {
@@ -91,6 +102,6 @@ export function siteFiles(c: SiteConfig, headers: Record<string, string>): Recor
     // Où signaler une faille (RFC 9116). La date oblige à revérifier l'adresse chaque année.
     ...(c.publisher.contact && { '.well-known/security.txt': `Contact: ${/^https?:/.test(c.publisher.contact) ? '' : 'mailto:'}${c.publisher.contact}\nExpires: ${new Date(Date.now() + 364 * 86_400_000).toISOString().slice(0, 10)}T00:00:00Z\nPreferred-Languages: fr, en\n${url ? `Canonical: ${url}/.well-known/security.txt\n` : ''}` }),
     // Lu par Netlify et Cloudflare Pages.
-    _headers: `/*\n${Object.entries({ ...headers, 'Strict-Transport-Security': 'max-age=31536000' }).map(([k, v]) => `  ${k}: ${v}`).join('\n')}\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n`,
+    _headers: `/*\n${Object.entries({ ...onlyOurScripts(headers, url), 'Strict-Transport-Security': 'max-age=31536000' }).map(([k, v]) => `  ${k}: ${v}`).join('\n')}\n/app.webmanifest\n  Content-Type: application/manifest+json\n/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n`,
   };
 }
