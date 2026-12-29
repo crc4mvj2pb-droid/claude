@@ -1,4 +1,5 @@
 "use server";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -91,5 +92,6 @@ export async function startCheckout(_: FormState, fd: FormData): Promise<FormSta
     if (e instanceof CheckoutError) return fail(e.message);
     throw e;
   }
+  revalidatePath("/parfums/[slug]", "page"); // le stock affiché suit la réservation
   redirect(url);
 }

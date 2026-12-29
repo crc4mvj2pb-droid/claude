@@ -8,7 +8,7 @@ export function Moment({ w, image, alt, lines, coords, clock }: P) {
   const foot = (className = "") => <p className={`num text-base text-muted ${className}`}>{coords}<br />{clock}</p>;
   switch (w.scene) {
     case "reflet": return (<>
-      <ScrollPhoto src={image} alt={alt} kind={w.reveal} sizes="100vw" quality={82} frame="h-[110svh]"><div className="absolute inset-0 bg-[linear-gradient(to_bottom,#0f0f10,transparent_22%,transparent_70%,#0f0f10)]" /></ScrollPhoto>
+      <ScrollPhoto src={image} alt={alt} kind={w.reveal} sizes="(max-aspect-ratio: 3/2) 70vh, 100vw" quality={82} frame="h-[110svh]"><div className="absolute inset-0 bg-[linear-gradient(to_bottom,#0f0f10,transparent_22%,transparent_70%,#0f0f10)]" /></ScrollPhoto>
       <div className="wrap grid gap-[14vh] py-[18vh]">
         <Rise as="p" className="text-[clamp(2.4rem,6.4vw,6.6rem)] leading-[1.02] font-[210]">{a}</Rise>
         {rest.map((l, i) => <Rise as="p" key={l} className={`max-w-[26ch] text-[clamp(1.5rem,2.5vw,2.4rem)] leading-snug font-light ${i % 2 ? "md:ml-[14vw]" : "md:ml-[48vw]"}`}>{l}</Rise>)}
@@ -48,7 +48,7 @@ export function Moment({ w, image, alt, lines, coords, clock }: P) {
         <Rise as="p" className="text-[clamp(2.8rem,8.4vw,9rem)] leading-[0.94] font-[210]">{a}</Rise>
         <div className="grid gap-6 text-xl font-light">{rest.map((l, i) => <Rise as="p" key={l} delay={0.12 * i}>{l}</Rise>)}{foot()}</div>
       </div>
-      <ScrollPhoto src={image} alt={alt} kind={w.reveal} sizes="100vw" quality={82} frame="h-[88svh]" imgClass="object-[50%_35%]"><div className="absolute inset-0 bg-[linear-gradient(to_top,#2a150d,#c4552a33_40%,transparent)]" /></ScrollPhoto></>);
+      <ScrollPhoto src={image} alt={alt} kind={w.reveal} sizes="(max-aspect-ratio: 3/2) 70vh, 100vw" quality={82} frame="h-[88svh]" imgClass="object-[50%_35%]"><div className="absolute inset-0 bg-[linear-gradient(to_top,#2a150d,#c4552a33_40%,transparent)]" /></ScrollPhoto></>);
     default: return (
       <div className="grid md:grid-cols-[1.35fr_1fr]">
         <ScrollPhoto src={image} alt={alt} kind={w.reveal} sizes="(max-width: 768px) 100vw, 58vw" quality={82} frame="h-[70svh] md:h-[118svh]" />

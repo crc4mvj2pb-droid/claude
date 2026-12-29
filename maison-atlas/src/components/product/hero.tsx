@@ -44,57 +44,57 @@ export function ProductHero(p: P) {
   const info = (className: string) => (
     <div className={`absolute z-10 grid gap-4 ${className}`}>
       <p className="flex flex-wrap items-baseline gap-x-4"><span className="num text-4xl font-[230]">{p.time}</span><span>{p.place}</span></p>
-      <p className="max-w-[24ch] text-2xl leading-snug font-light md:text-[1.7rem]" lang={p.slug === "mexico" ? "en" : undefined}>{p.tagline}</p>
+      <p className="max-w-[24ch] text-2xl leading-snug font-light wide:text-[1.7rem]" lang={p.slug === "mexico" ? "en" : undefined}>{p.tagline}</p>
       <p className="mt-1 flex flex-wrap items-center gap-5"><a href="#acheter" className="btn">Choisir un format</a><span className="num">{p.price}</span></p>
     </div>
   );
-  const title = (className: string) => <h1 className={`city absolute ${className}`}><span className="num mb-3 block text-lg font-normal tracking-normal md:text-xl">{p.refNo}</span>{p.name}</h1>;
-  const photo = (cls = "", shade?: string, q: 70 | 82 = 82) => <RevealPhoto on={on || arriving} src={p.image} alt={p.imageAlt} kind={p.w.reveal} sizes="100vw" quality={q} className={cls} priority>{shade && <div className="absolute inset-0" style={{ background: shade }} />}</RevealPhoto>;
+  const title = (className: string) => <h1 className={`city absolute ${className}`}><span className="num mb-3 block text-lg font-normal tracking-normal wide:text-xl">{p.refNo}</span>{p.name}</h1>;
+  const photo = (cls = "", shade?: string, q: 70 | 82 = 82) => <RevealPhoto on={on || arriving} src={p.image} alt={p.imageAlt} kind={p.w.reveal} sizes="(max-aspect-ratio: 3/2) 70vh, 100vw" quality={q} className={cls} priority>{shade && (shade.startsWith("linear") ? <div className="absolute inset-0" style={{ background: shade }} /> : <div className={`absolute inset-0 ${shade}`} />)}</RevealPhoto>;
 
   return (
     <section ref={root} onPointerMove={look} className="relative isolate h-[100svh] min-h-[42rem] overflow-hidden" data-scene={p.w.scene}>
       {p.w.scene === "reflet" && (<>
         <motion.div style={{ y: drift }} className="absolute inset-0 -z-20">{photo("", "linear-gradient(to top,#0f0f10 4%,#0f0f1066 45%,#0f0f1099)")}</motion.div>
-        {title("inset-x-0 top-[13svh] -z-10 text-center text-[clamp(5.5rem,25vw,27rem)] text-fg/90 md:top-[11svh]")}
-        {bottle("bottom-[21svh] left-1/2 w-[min(56vw,38svh)] -translate-x-1/2 md:bottom-[13svh] md:w-[42svh]")}
-        {info("wrap inset-x-0 bottom-7 md:right-auto md:max-w-md md:bottom-12")}
+        {title("inset-x-0 top-[13svh] -z-10 text-center text-[clamp(5.5rem,25vw,27rem)] text-fg/90 wide:top-[11svh]")}
+        {bottle("bottom-[21svh] left-1/2 w-[min(56vw,38svh)] -translate-x-1/2 wide:bottom-[13svh] wide:w-[42svh]")}
+        {info("wrap inset-x-0 bottom-7 wide:right-auto wide:max-w-md wide:bottom-12")}
         <Atmosphere kind="pluie" />
       </>)}
       {p.w.scene === "salon" && (<>
-        <div className="absolute inset-x-[7vw] top-[5.5rem] bottom-[33svh] md:inset-x-auto md:left-1/2 md:bottom-0 md:w-[min(46vw,78svh)] md:-translate-x-1/2">{photo("", "linear-gradient(to top,#efe6d5cc,#efe6d500 40%)")}</div>
-        {title("top-[7rem] left-[calc(7vw+1rem)] z-10 text-[clamp(3.6rem,8vw,8.5rem)] max-md:text-ivory md:top-auto md:bottom-14 md:left-[4.5vw]")}
-        {bottle("bottom-[27svh] left-1/2 w-[min(52vw,36svh)] -translate-x-1/2 md:bottom-[5svh] md:w-[44svh]")}
-        {info("inset-x-[7vw] bottom-7 md:inset-x-auto md:right-[4.5vw] md:bottom-14 md:w-[22vw]")}
+        <div className="absolute inset-x-[7vw] top-[5.5rem] bottom-[33svh] wide:inset-x-auto wide:left-1/2 wide:bottom-0 wide:w-[min(46vw,78svh)] wide:-translate-x-1/2">{photo("", "tall:bg-[linear-gradient(#1c1813b3,#1c181300_38%)] wide:bg-[linear-gradient(to_top,#efe6d5e6,#efe6d500_42%)]")}</div>
+        {title("top-[7rem] left-[calc(7vw+1rem)] z-10 text-[clamp(3.6rem,8vw,8.5rem)] tall:text-ivory wide:top-auto wide:bottom-14 wide:left-[4.5vw]")}
+        {bottle("bottom-[27svh] left-1/2 w-[min(52vw,36svh)] -translate-x-1/2 wide:bottom-[5svh] wide:w-[44svh]")}
+        {info("inset-x-[7vw] bottom-7 wide:inset-x-auto wide:right-[4.5vw] wide:bottom-14 wide:w-[22vw]")}
       </>)}
       {p.w.scene === "jardin" && (<>
-        <motion.div style={{ y: drift }} className="absolute inset-x-0 top-0 bottom-[38svh] -z-20 md:right-[40vw] md:bottom-0">{photo()}</motion.div>
+        <motion.div style={{ y: drift }} className="absolute inset-x-0 top-[4.75rem] bottom-[38svh] -z-20 wide:right-[40vw] wide:bottom-0">{photo("", "bg-[linear-gradient(#1a1e12a6,#1a1e1200_45%)] wide:bg-[linear-gradient(to_top,#1a1e12b3,#1a1e1200_50%)]")}</motion.div>
         <Atmosphere kind="feuilles" />
-        {bottle("right-[4vw] bottom-[29svh] w-[min(48vw,36svh)] md:right-auto md:bottom-[6svh] md:left-[60vw] md:w-[43svh] md:-translate-x-1/2")}
-        {title("top-[6.5rem] left-[5vw] z-10 text-[clamp(5rem,15vw,15rem)] text-paper md:top-auto md:bottom-10 md:left-[4.5vw]")}
-        {info("wrap inset-x-0 bottom-7 md:right-0 md:left-auto md:bottom-14 md:w-[27vw] md:pl-0")}
+        {bottle("right-[4vw] bottom-[29svh] w-[min(48vw,36svh)] wide:right-auto wide:bottom-[6svh] wide:left-[60vw] wide:w-[43svh] wide:-translate-x-1/2")}
+        {title("top-[7rem] left-[5vw] z-10 text-[clamp(5rem,15vw,15rem)] text-paper wide:top-auto wide:bottom-10 wide:left-[4.5vw]")}
+        {info("wrap inset-x-0 bottom-7 wide:right-0 wide:left-auto wide:bottom-14 wide:w-[27vw] wide:pl-0")}
       </>)}
       {p.w.scene === "vide" && (<>
-        <div className="absolute top-0 bottom-0 left-0 w-[24vw] md:w-[23vw]">{photo()}</div>
-        {title("top-[6.5rem] right-[5vw] text-[clamp(4.6rem,min(12vw,19svh),13rem)] [writing-mode:vertical-rl] [&>span]:mb-0 [&>span]:ml-4 md:right-[7vw]")}
-        {bottle("bottom-[31svh] left-[27vw] w-[min(44vw,30svh)] md:bottom-[9svh] md:left-[43vw] md:w-[34svh]")}
-        {info("right-[5vw] bottom-7 left-[29vw] md:right-auto md:bottom-14 md:left-[27vw] md:w-[15vw] md:min-w-52")}
+        <div className="absolute top-[4.75rem] bottom-0 left-0 w-[24vw] wide:w-[23vw]">{photo()}</div>
+        {title("top-[6.5rem] right-[5vw] text-[clamp(4.6rem,min(12vw,19svh),13rem)] [writing-mode:vertical-rl] [&>span]:mb-0 [&>span]:ml-4 wide:right-[7vw]")}
+        {bottle("bottom-[31svh] left-[27vw] w-[min(44vw,30svh)] wide:bottom-[9svh] wide:left-[43vw] wide:w-[34svh]")}
+        {info("right-[5vw] bottom-7 left-[29vw] wide:right-auto wide:bottom-14 wide:left-[27vw] wide:w-[15vw] wide:min-w-52")}
         <Atmosphere kind="petales" />
       </>)}
       {p.w.scene === "horizon" && (<>
-        <div className="absolute inset-0 -z-30 bg-[linear-gradient(to_top,#2a150d_22%,#8b3a1c_52%,#e2703a_74%,#f3b27a)]" />
-        <motion.div aria-hidden style={{ y: sun, x: "-50%" }} className="absolute top-[13svh] left-1/2 -z-20 aspect-square w-[min(92vw,74svh)] rounded-full bg-[radial-gradient(circle_at_50%_30%,#ffe3b8,#f7a864_55%,#e8743d)]" />
+        <div className="absolute inset-0 -z-30 bg-[linear-gradient(to_top,#2a150d_22%,#8b3a1c_44%,#d9632f_64%,#a34422_84%,#6d2a16)]" />
+        <motion.div aria-hidden style={{ y: sun, x: "-50%" }} className="absolute top-[23svh] left-1/2 -z-20 aspect-square w-[min(92vw,74svh)] rounded-full bg-[radial-gradient(circle_at_50%_78%,#ffe3b8,#f7a864_42%,#dd6a35_78%,#cf5a2b)]" />
         <div className="absolute inset-x-0 bottom-0 -z-10 h-[58svh] [mask-image:linear-gradient(to_top,#000_55%,transparent)]">{photo("mix-blend-multiply", "linear-gradient(to top,#2a150d 12%,#c4552a66 60%,#e2703a33)")}<div className="absolute inset-0 bg-[linear-gradient(to_top,#2a150d_6%,transparent_60%)]" /></div>
-        {title("inset-x-0 top-[11svh] text-center text-[clamp(4.4rem,18.5vw,20rem)] mix-blend-soft-light md:top-[9svh] [&>span]:hidden")}
-        {bottle("bottom-[26svh] left-1/2 w-[min(54vw,38svh)] -translate-x-1/2 md:bottom-[8svh] md:w-[43svh]")}
-        {info("wrap inset-x-0 bottom-7 md:right-auto md:bottom-12 md:max-w-md")}
+        {title("inset-x-0 top-[11svh] text-center text-[clamp(4.4rem,18.5vw,20rem)] text-[#ffe9cf] wide:top-[9svh] [&>span]:hidden")}
+        {bottle("bottom-[26svh] left-1/2 w-[min(54vw,38svh)] -translate-x-1/2 wide:bottom-[8svh] wide:w-[43svh]")}
+        {info("wrap inset-x-0 bottom-7 wide:right-auto wide:bottom-12 wide:max-w-md")}
       </>)}
       {p.w.scene === "verticale" && (<>
-        <div className="absolute inset-0 -z-20 [&_.reveal[data-on=true]]:[--p:.56]">{photo()}</div>
-        {title("bottom-[27svh] left-[5vw] z-10 max-w-min text-[clamp(4.4rem,14vw,15rem)] leading-[0.78] tracking-[-0.02em] text-paper mix-blend-difference md:bottom-10 md:left-[4.5vw]")}
-        {bottle("right-[3vw] bottom-[29svh] w-[min(48vw,36svh)] md:right-[25vw] md:bottom-[6svh] md:w-[44svh]")}
-        {info("wrap inset-x-0 bottom-7 md:right-[2.5vw] md:left-auto md:top-[7.5rem] md:bottom-auto md:w-[19rem] md:p-0")}
+        <div className="absolute inset-x-0 top-[4.75rem] bottom-[31svh] -z-20 wide:right-[25vw] wide:bottom-0 [&_.reveal[data-on=true]]:[--p:.62]">{photo("", "linear-gradient(20deg,#0e0d0ce6 8%,#0e0d0c66 45%,transparent 65%)")}</div>
+        {title("bottom-[33svh] left-[5vw] z-10 max-w-min text-[clamp(4.4rem,14vw,15rem)] leading-[0.78] tracking-[-0.02em] text-paper wide:bottom-10 wide:left-[4.5vw]")}
+        {bottle("right-[3vw] bottom-[35svh] w-[min(44vw,33svh)] wide:right-[14vw] wide:bottom-[6svh] wide:w-[44svh]")}
+        {info("wrap inset-x-0 bottom-7 wide:right-[2vw] wide:left-auto wide:top-[7rem] wide:bottom-auto wide:w-[20vw] wide:p-0")}
       </>)}
-      <div className="absolute top-[5.5rem] right-[4.5vw] z-10 hidden text-right text-base md:block">{["verticale", "vide", "salon"].includes(p.w.scene) ? null : p.clock}</div>
+      <div className="absolute top-[5.5rem] right-[4.5vw] z-10 hidden text-right text-base wide:block">{["verticale", "vide", "salon"].includes(p.w.scene) ? null : p.clock}</div>
     </section>
   );
 }

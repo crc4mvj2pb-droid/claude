@@ -23,7 +23,7 @@ export async function mountViewer(host: HTMLElement, slug: string, o: Opt) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   const coarse = matchMedia("(pointer: coarse)").matches;
   renderer.setPixelRatio(Math.min(devicePixelRatio, coarse ? 1.5 : 2));
-  renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = o.dark ? 1.25 : 1.35;
+  renderer.toneMapping = THREE.LinearToneMapping; renderer.toneMappingExposure = 1; // linéaire : le fond vu à travers le verre garde exactement la couleur de la page
   renderer.transmissionResolutionScale = coarse ? 0.5 : 0.85;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 1, 200);
   // La transmission du verre réfracte la scène : elle a besoin d'un fond opaque. Un halo derrière le flacon, qui rejoint la couleur de la page aux bords.
@@ -45,16 +45,17 @@ export async function mountViewer(host: HTMLElement, slug: string, o: Opt) {
   const [tint] = LIQUID[slug] ?? ["#e6dcc4", 3.4];
   const glass = { roughness: 0.015, metalness: 0, transmission: 1, ior: 1.5, specularIntensity: 1, envMapIntensity: 1.15 };
   const MAT: Record<string, THREE.Material> = {
-    Glass: new THREE.MeshPhysicalMaterial({ ...glass, thickness: 0.5, attenuationColor: new THREE.Color("#e9f3ee"), attenuationDistance: 14 }),
+    Glass: new THREE.MeshPhysicalMaterial({ ...glass, thickness: 0.5, attenuationColor: new THREE.Color(o.dark ? "#e9f3ee" : "#b9cfc4"), attenuationDistance: o.dark ? 14 : 3, depthWrite: false }),
     GlassInner: new THREE.MeshPhysicalMaterial({ transparent: true, opacity: 0.16, roughness: 0.02, metalness: 0, side: THREE.BackSide, envMapIntensity: 1.6, depthWrite: false }),
-    Liquid: new THREE.MeshPhysicalMaterial({ transparent: true, opacity: 0.42, color: new THREE.Color(tint), roughness: 0.03, envMapIntensity: 0.5 }),
-    Tube: new THREE.MeshPhysicalMaterial({ color: "#cfc8ba", roughness: 0.25, transparent: true, opacity: 0.55 }),
+    // Le jus absorbe la lumière (multiplication). Hors de la file « transparente », sinon la passe de transmission du verre l'ignorerait.
+    Liquid: new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).lerp(new THREE.Color("#fff"), o.dark ? 0.1 : 0.5), blending: THREE.MultiplyBlending, premultipliedAlpha: true, depthWrite: false, toneMapped: false }),
+    Tube: new THREE.MeshPhysicalMaterial({ color: "#d8d3c8", roughness: 0.25, envMapIntensity: 0.6 }),
     Pump: new THREE.MeshStandardMaterial({ color: "#b9b4aa", metalness: 1, roughness: 0.25 }), Collar: new THREE.MeshStandardMaterial({ color: "#c9c4ba", metalness: 1, roughness: 0.2 }),
     Cap: new THREE.MeshPhysicalMaterial({ color: "#0b0a09", roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.12 }),
-    Label: new THREE.MeshStandardMaterial({ map: label, roughness: 0.8, envMapIntensity: 0.95 }),
+    Label: new THREE.MeshStandardMaterial({ map: label, roughness: 0.8, envMapIntensity: o.dark ? 0.72 : 0.58 }),
   };
   const model = gltf.scene, pivot = new THREE.Group();
-  model.traverse((n) => { if (n instanceof THREE.Mesh) { const m = MAT[n.name] ?? MAT[n.parent?.name ?? ""]; if (m) n.material = m; } });
+  model.traverse((n) => { if (n instanceof THREE.Mesh) { const m = MAT[n.name] ?? MAT[n.parent?.name ?? ""]; if (m) n.material = m; if (m === MAT.Liquid) n.renderOrder = 1; } });
   const bb = new THREE.Box3().setFromObject(model), c = bb.getCenter(new THREE.Vector3());
   model.position.sub(c); pivot.add(model); scene.add(pivot);
   // ombre de contact

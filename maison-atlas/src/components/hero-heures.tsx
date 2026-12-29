@@ -37,21 +37,24 @@ export function HeroHeures({ heures, slogan, cta }: { heures: Heure[]; slogan: s
 
   return (
     <section ref={root} onPointerMove={move} aria-label="Accueil" className={`relative h-[100svh] min-h-[36rem] overflow-hidden bg-[#d9d1c3] transition-colors duration-1000 ${dark ? "text-ivory" : "text-ink"}`}>
+      {/* Mobile : le flacon entier, posé dans un prolongement flou de sa propre lumière */}
       {list.map((h, k) => (k === start || ready) && (
-        <Image key={h.slug} src={`/images/heure-${h.slug}.jpg`} alt={k === i ? `Flacon MAISON ATLAS ${h.name} posé sur la pierre, lumière de ${h.time}` : ""} aria-hidden={k !== i} fill priority={k === start} sizes="(max-aspect-ratio: 16/9) 178vh, 100vw" quality={82}
-          className={`object-cover object-[69%_100%] transition-opacity duration-[1400ms] ease-atlas ${k === i ? "opacity-100" : "opacity-0"}`} />
+        <div key={h.slug} aria-hidden={k !== i} className={`absolute inset-0 transition-opacity duration-[1400ms] ease-atlas ${k === i ? "opacity-100" : "opacity-0"}`}>
+          <Image src={`/images/heure-${h.slug}.jpg`} alt="" fill sizes="64px" className="scale-125 object-cover object-[0%_30%] blur-2xl wide:hidden" />
+          <div className="absolute inset-x-0 top-[21svh] h-[52svh] tall:[mask-image:linear-gradient(transparent,#000_22%,#000_82%,transparent)] wide:inset-0 wide:h-full">
+            <Image src={`/images/heure-${h.slug}.jpg`} alt={k === i ? `Flacon MAISON ATLAS ${h.name} posé sur la pierre, lumière de ${h.time}` : ""} fill priority={k === start} sizes="(max-aspect-ratio: 1/1) 93vh, (max-aspect-ratio: 16/9) 178vh, 100vw" quality={82} className="object-cover object-[78.5%_100%] wide:object-[69%_100%]" />
+          </div>
+        </div>
       ))}
-      <div aria-hidden className={`absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent transition-opacity duration-1000 md:hidden ${dark ? "opacity-100" : "opacity-0"}`} />
-      <div aria-hidden className={`absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#efe8db] via-[#efe8db]/70 to-transparent transition-opacity duration-1000 md:hidden ${dark ? "opacity-0" : "opacity-100"}`} />
-      <div className="wrap absolute inset-x-0 top-[17svh] md:top-[20svh]">
+      <div className="wrap absolute inset-x-0 top-[12svh] wide:top-[20svh]">
         <h1 lang="en" className="max-w-[11ch] text-[clamp(2.6rem,5.6vw,6.2rem)] leading-[0.98] font-[230] text-balance">{slogan}</h1>
       </div>
-      <div className="wrap absolute inset-x-0 bottom-5 md:bottom-10">
-        <div className="grid gap-5 md:w-[min(46vw,38rem)] md:gap-10">
-          <div className="max-md:order-2"><Link href="/collection" lang="en" className={`btn ${dark ? "!border-ivory !bg-ivory !text-ink" : ""}`}>{cta}</Link></div>
+      <div className="wrap absolute inset-x-0 bottom-5 wide:bottom-10">
+        <div className="grid gap-5 wide:w-[min(46vw,38rem)] wide:gap-10">
+          <div className="tall:order-2"><Link href="/collection" lang="en" className={`btn ${dark ? "!border-ivory !bg-ivory !text-ink" : ""}`}>{cta}</Link></div>
           <div>
             <p className="flex items-baseline justify-between gap-4" aria-live="polite">
-              <span className="num text-4xl font-[230] md:text-5xl">{cur.time}</span>
+              <span className="num text-4xl font-[230] wide:text-5xl">{cur.time}</span>
               <Link href={`/parfums/${cur.slug}`} className="link link-quiet">{cur.place}</Link>
             </p>
             <input type="range" className="meridien" min={0} max={list.length - 1} step={1} value={i} aria-label="Changer l'heure et la lumière" aria-valuetext={`${cur.time}, ${cur.place}`}

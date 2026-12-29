@@ -9,6 +9,9 @@
   --color-bg: var(--bg); --color-fg: var(--fg); --color-muted: var(--muted); --color-accent: var(--accent); --color-line: var(--line);
   --ease-atlas: cubic-bezier(0.22, 0.7, 0.16, 1);
 }
+/* Les compositions plein écran suivent le format, pas la largeur : une tablette en portrait garde la version verticale. */
+@custom-variant wide (@media (min-width: 768px) and (min-aspect-ratio: 1/1));
+@custom-variant tall { @media (max-width: 767.98px), (max-aspect-ratio: 0.9999/1) { @slot; } }
 @property --p { syntax: "<number>"; inherits: true; initial-value: 0; }
 @property --bg { syntax: "<color>"; inherits: true; initial-value: #f4f0e7; }
 

@@ -47,7 +47,7 @@ export function Destinations({ actors }: { actors: Actor[] }) {
       onPointerLeave={(e) => { if (e.pointerType === "mouse") choose(null); }} data-active={active !== null ? cur.slug : "repos"}>
       {near && actors.map((a, k) => (
         <RevealPhoto key={a.slug} on={active === k} src={a.image} alt="" kind={world(a.slug).reveal} sizes="100vw" className="-z-10">
-          <div className="absolute inset-0 bg-[linear-gradient(to_right,#0b0a09cc,#0b0a0966_55%,#0b0a0940)]" />
+          <div className="absolute inset-0 bg-[linear-gradient(to_right,#0b0a09e0,#0b0a0980_50%,#0b0a0999)]" />
         </RevealPhoto>
       ))}
       <div className="wrap grid min-h-[100svh] items-center gap-x-10 py-24 md:grid-cols-[1fr_minmax(16rem,30vw)]">
@@ -57,9 +57,9 @@ export function Destinations({ actors }: { actors: Actor[] }) {
         <div className="order-1 mx-auto mb-6 w-[min(46vw,11rem)] md:order-2 md:mb-0 md:w-full md:max-w-[22rem]">
           <div ref={bottle} className="relative" style={{ visibility: playing ? "hidden" : "visible" }}>
             <div aria-hidden className="absolute inset-x-[-30%] top-[10%] bottom-[-5%] -z-10 rounded-full blur-3xl transition-opacity duration-1000" style={{ background: `radial-gradient(closest-side, ${world(cur.slug).glow}88, transparent)`, opacity: w ? 0.9 : 0 }} />
-            <Turntable key={cur.slug} slug={cur.slug} angle={angle} load={near} alt={`Flacon ${cur.name}`} sizes="(max-width: 768px) 46vw, 352px" className={active === null ? "" : "animate-[fade_.5s_both]"} />
+            <div className="relative aspect-[560/880]">{(near ? actors : [cur]).map((a) => <div key={a.slug} aria-hidden={a !== cur} className="absolute inset-0 transition-opacity duration-500" style={{ opacity: a === cur ? 1 : 0 }}><Turntable slug={a.slug} angle={angle} load={near && a === cur} alt={a === cur ? `Flacon ${a.name}` : ""} sizes="(max-width: 768px) 46vw, 352px" priority={near} /></div>)}</div>
           </div>
-          <p className="mt-2 min-h-[3.4em] text-center transition-opacity duration-700 md:mt-5" style={{ opacity: w ? 1 : 0 }} aria-live="polite">{active !== null ? cur.atmosphere : ""}</p>
+          <p className="mt-2 min-h-[3.4em] text-center transition-opacity duration-700 [text-shadow:0_0_1.1rem_#000,0_0_0.4rem_#0008] md:mt-5" style={{ opacity: w ? 1 : 0 }} aria-live="polite">{active !== null ? cur.atmosphere : ""}</p>
         </div>
       </div>
     </section>

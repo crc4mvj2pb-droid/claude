@@ -22,12 +22,12 @@ export function Header() {
   return (
     <header className={`site-header fixed inset-x-0 top-0 z-50 transition-[transform,background-color,color] duration-500 ease-atlas focus-within:translate-y-0 ${hidden ? "-translate-y-full" : ""} ${solid ? "bg-bg" : ""}`} data-solid={solid}>
       <div className="wrap grid h-[4.75rem] grid-cols-[1fr_auto_1fr] items-center">
-        <nav aria-label="Navigation principale" className="hidden gap-8 md:flex">
+        <nav aria-label="Navigation principale" className="hidden gap-8 lg:flex">
           {NAV.map(([h, l]) => <Link key={h} href={h} className="link link-quiet py-2" aria-current={path.startsWith(h) || (h === "/collection" && path.startsWith("/parfums")) ? "page" : undefined}>{l}</Link>)}
         </nav>
-        <button type="button" className="justify-self-start py-3 md:hidden" onClick={() => setMenu(true)} aria-haspopup="dialog">Menu</button>
+        <button type="button" className="justify-self-start py-3 lg:hidden" onClick={() => setMenu(true)} aria-haspopup="dialog">Menu</button>
         <Link href="/" className="text-[1.18rem] tracking-[0.28em] whitespace-nowrap uppercase sm:text-[1.35rem]" aria-label="MAISON ATLAS, accueil">Maison Atlas</Link>
-        <div className="flex justify-end gap-8"><Link href="/compte" prefetch={false} className="link link-quiet hidden py-2 md:inline-block">Compte</Link>{bag}</div>
+        <div className="flex justify-end gap-8"><Link href="/compte" prefetch={false} className="link link-quiet hidden py-2 lg:inline-block">Compte</Link>{bag}</div>
       </div>
       <dialog ref={dlg} onClose={() => setMenu(false)} aria-label="Menu" className="m-0 h-dvh max-h-none w-screen max-w-none bg-ivory text-ink opacity-100 transition-opacity duration-500 starting:opacity-0">
         <div className="wrap flex h-full flex-col justify-between pb-10">
