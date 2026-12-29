@@ -348,6 +348,7 @@ for frame in [q for q in frames if not os.path.exists(os.path.join(job["out"], f
     cam.data.dof.aperture_fstop = .018
     scene.view_settings.exposure = at(f, 4).x
     scene.cycles.adaptive_threshold = .1 if f > 118 else .06
+    scene.cycles.use_light_tree = f >= 118  # inutile dehors, où le soleil domine
     scene.cycles.seed = int(frame * 2)
     scene.cycles.samples = 24 if 128 < f < 158 else 18
     scene.render.filepath = os.path.join(job["out"], f"{int(frame):03d}{'_5' if frame % 1 else ''}.png")
