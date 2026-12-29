@@ -64,8 +64,8 @@ export const PRODUCTS = [
 /** Valeurs PROVISOIRES : à confirmer dans l'administration avant l'ouverture. */
 export const FORMATS = [{ label: "50 ml", volumeMl: 50, priceCents: 9500, stock: 24 }, { label: "100 ml", volumeMl: 100, priceCents: 14500, stock: 12 }];
 export const SHIPPING = [
-  { name: "Livraison France", countries: ["FR"], priceCents: 690, freeFromCents: 15000, delay: "Délai à confirmer", position: 1 },
-  { name: "Livraison Europe", countries: ["DE", "AT", "BE", "BG", "CY", "HR", "DK", "ES", "EE", "FI", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "CZ", "RO", "SK", "SI", "SE"], priceCents: 690, freeFromCents: null, delay: "Délai à confirmer", position: 2 },
+  { name: "Livraison France et Belgique", countries: ["FR", "BE"], priceCents: 690, freeFromCents: 15000, delay: "Délai à confirmer", position: 1 },
+  { name: "Livraison Europe", countries: ["DE", "AT", "BG", "CY", "HR", "DK", "ES", "EE", "FI", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "CZ", "RO", "SK", "SI", "SE"], priceCents: 690, freeFromCents: null, delay: "Délai à confirmer", position: 2 },
 ];
 export const ARTICLES = [
   {

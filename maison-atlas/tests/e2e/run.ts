@@ -45,7 +45,7 @@ const achat = async () => {
   });
   await test("commande : champs vérifiés, saisie conservée, frais selon le pays", async () => {
     await p.goto(`${SITE}/paiement`); await p.getByLabel("Prénom").fill("Ana"); await p.getByRole("button", { name: /Commander et payer/ }).click(); await see(p, /Saisissez une adresse email valide/); assert.equal(await p.getByLabel("Prénom").inputValue(), "Ana");
-    await p.getByLabel("Pays").selectOption("BE"); await see(p, /^6,90\s€$/); await p.getByLabel("Pays").selectOption("FR"); await see(p, /Commander et payer 171\s€/);
+    await p.getByLabel("Pays").selectOption("DE"); await see(p, /^6,90\s€$/); await p.getByLabel("Pays").selectOption("BE"); await see(p, /Commander et payer 171\s€/); await p.getByLabel("Pays").selectOption("FR"); await see(p, /Commander et payer 171\s€/);
   });
   let number = "";
   await test("paiement : total Stripe exact, stock réservé, confirmation, panier vidé, email", async () => {
