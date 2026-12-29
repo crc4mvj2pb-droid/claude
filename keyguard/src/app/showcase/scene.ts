@@ -1,7 +1,7 @@
 /** Scène 3D de l'accueil : un cadenas entouré des touches qui composent le mot de passe affiché. Chargée à part, après le texte. */
 import * as T from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { CAPS, type World } from './worlds';
+import { CAPS, CAPS_TIGHT, type World } from './worlds';
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -34,7 +34,7 @@ function glyph(char: string) {
 export interface Hole { path: string }
 export interface Scene { renew(password: string, world: World): void; dive(t: number): void; dispose(): void }
 
-export function createScene(canvas: HTMLCanvasElement, password: string, world: World, still: boolean, onHole: (h: Hole | null) => void): Scene {
+export function createScene(canvas: HTMLCanvasElement, password: string, world: World, still: boolean, free: () => DOMRect, onHole: (h: Hole | null) => void): Scene {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.toneMapping = T.NeutralToneMapping; renderer.toneMappingExposure = 1;
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(30, 1, 0.04, 60);
@@ -66,13 +66,14 @@ export function createScene(canvas: HTMLCanvasElement, password: string, world: 
   capShape.computeVertexNormals();
   const ivory = new T.MeshPhysicalMaterial({ color: '#f7efe0', roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.3 });
   const faceGeo = new T.PlaneGeometry(0.44, 0.44);
-  const caps = CAPS.map((c, i) => {
+  const caps = CAPS.map((_, i) => {
     const g = new T.Group(), face = new T.Mesh(faceGeo, new T.MeshBasicMaterial({ map: glyph(password[i]!), transparent: true, toneMapped: false }));
     face.position.z = 0.244; g.add(new T.Mesh(capShape, ivory), face); scene.add(g);
-    return { g, face, c, tilt: new T.Euler(Math.sin(i * 2.1) * 0.34, Math.cos(i * 1.7) * 0.4, Math.sin(i * 3.3) * 0.4) };
+    return { g, face, tilt: new T.Euler(Math.sin(i * 2.1) * 0.34, Math.cos(i * 1.7) * 0.4, Math.sin(i * 3.3) * 0.4) };
   });
 
   // État
+  const area = { x: 0, y: 0, w: 1, h: 1, tight: false };
   let w = 1, h = 1, far = 12, dive = 0, spin = 0, turn = 0, px = 0, py = 0, mx = 0, my = 0, visible = true, id = 0;
   let change: { t0: number; password: string; to: T.Color; from: T.Color; swapped: boolean } | null = null;
   const setGlyphs = (p: string) => caps.forEach((k, i) => { k.face.material.map?.dispose(); k.face.material.map = glyph(p[i]!); });
@@ -91,20 +92,21 @@ export function createScene(canvas: HTMLCanvasElement, password: string, world: 
     }
     const calm = 1 - smooth(clamp(dive / 0.3)), rest = dive > 0.001 ? calm : 1;
     if (dive > 0.3) turn = 0;
-    const tall = w / h < 0.9, lockY = tall ? far * 0.05 : 0.1;
+    const lockY = -0.62;
     lock.rotation.set((0.1 + my * 0.22 + Math.sin(s * 0.8) * 0.03) * rest, (-0.42 + mx * 0.5 + turn + Math.sin(s * 0.6) * 0.07) * rest + whirl, (0.12 + Math.sin(s * 0.7) * 0.025) * rest);
     lock.position.y = lockY + Math.sin(s * 0.9) * 0.05 * rest;
     shackle.position.y = 0.72 + lift;
     // Le recul diminue de façon géométrique : l'approche paraît régulière.
     const near = 0.22, d = (far - FRONT) * (near / (far - FRONT)) ** dive;
     const go = smooth(clamp(dive / 0.45));
+    camera.setViewOffset(w, h, (w / 2 - area.x) * (1 - go), (h / 2 - area.y) * (1 - go), w, h);
     camera.position.set(mx * 0.25 * rest, (lockY + HOLE_Y + 0.1) * go, FRONT + d); camera.updateMatrixWorld();
     const halfH = Math.tan(Math.PI / 12);
     for (const [i, k] of caps.entries()) {
-      const [u, v, z, size] = k.c, H = halfH * (far - z), W = H * w / h, open = 1 + burst * 0.9 + dive * 3;
-      k.g.position.set(u * W * open - mx * z * 0.12, (tall ? v * 0.48 + 0.3 : v) * H * open + Math.sin(s * 0.9 + i * 1.3) * 0.1, z + burst * 1.5);
+      const [u, v, z, size] = (area.tight ? CAPS_TIGHT : CAPS)[i]!, H = halfH * (far - z) * area.h / h, W = halfH * (far - z) * area.w / h, open = 1 + burst * 0.9 + dive * 3;
+      k.g.position.set(u * W * open - mx * z * 0.12, v * H * open + Math.sin(s * 0.9 + i * 1.3) * 0.07, z + burst * 1.5);
       k.g.rotation.set(k.tilt.x + Math.sin(s * 0.5 + i) * 0.14 + burst * 2.4, k.tilt.y + Math.cos(s * 0.45 + i) * 0.16 + mx * 0.25, k.tilt.z + burst * 1.6);
-      k.g.scale.setScalar(size * (tall ? 1.15 : 1) * Math.max(0.001, 1 - burst));
+      k.g.scale.setScalar(size * Math.max(0.001, 1 - burst));
     }
     renderer.render(scene, camera);
     if (dive > 0.3) {
@@ -120,7 +122,10 @@ export function createScene(canvas: HTMLCanvasElement, password: string, world: 
 
   const resize = new ResizeObserver(() => {
     w = canvas.clientWidth || 1; h = canvas.clientHeight || 1; camera.aspect = w / h; camera.updateProjectionMatrix();
-    far = Math.max(12, 5.3 / (w / h) / (2 * Math.tan(Math.PI / 12)));
+    const r = free(), top = canvas.getBoundingClientRect(); // la place que le texte laisse au cadenas
+    Object.assign(area, { x: r.left - top.left + r.width / 2, y: r.top - top.top + r.height / 2, w: r.width, h: r.height, tight: r.width < 900 });
+    const unit = Math.min(r.height * 0.86 / 3.35, r.width * 0.46 / 2.4); // pixels par unité
+    far = h / unit / (2 * Math.tan(Math.PI / 12));
     renderer.setPixelRatio(Math.min(devicePixelRatio, w < 700 ? 1.75 : 2)); renderer.setSize(w, h, false); wake();
   });
   resize.observe(canvas);

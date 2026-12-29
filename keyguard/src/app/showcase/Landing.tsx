@@ -7,6 +7,10 @@ import { errorText } from '../messages';
 import { session } from '../session';
 import { Button, ColoredSecret, Logo } from '../ui/kit';
 import dashboard from './dashboard.webp';
+import phoneDashboard from './phone-dashboard.webp';
+import phoneRotation from './phone-rotation.webp';
+import phoneSecurity from './phone-security.webp';
+import phoneVault from './phone-vault.webp';
 import rotation from './rotation.webp';
 import data from './scenes.json';
 import type { Scene } from './scene';
@@ -16,15 +20,18 @@ import { CAP_COUNT, WORLDS } from './worlds';
 
 type Spot = [x: number, y: number, w: number, h: number];
 const spot = (k: keyof typeof data.spots) => data.spots[k] as Spot;
+const row = (k: keyof typeof data.phone.spots) => data.phone.spots[k] as [y: number, h: number];
+/** Même condition que dans styles.css : la fenêtre passe au-dessus du texte et montre l'application sur téléphone. */
+const STACKED = '(max-width: 860px) and (orientation: portrait)';
 
 const SHOTS = [
-  { src: dashboard, at: spot('score'), tab: 'Score', alt: 'Tableau de bord : score de sécurité de 72 sur 100, huit mots de passe robustes, un moyen, quatre faibles.',
+  { src: dashboard, at: spot('score'), phone: phoneDashboard, row: row('score'), tab: 'Score', alt: 'Tableau de bord : score de sécurité de 72 sur 100, huit mots de passe robustes, un moyen, quatre faibles.',
     title: 'Un score, et par où commencer', text: 'KEYGUARD évalue chaque mot de passe sur votre appareil, puis vous montre le compte à traiter en premier.' },
-  { src: vault, at: spot('secret'), tab: 'Coffre', alt: 'Coffre : liste des comptes et détail de Banque Alméria, son mot de passe affiché.',
+  { src: vault, at: spot('secret'), phone: phoneVault, row: row('secret'), tab: 'Coffre', alt: 'Coffre : liste des comptes et détail de Banque Alméria, son mot de passe affiché.',
     title: 'Des mots de passe que personne ne devine', text: 'Vingt caractères tirés au hasard. Vous n’avez plus à les retenir : ils restent chiffrés jusqu’à ce que vous les demandiez.' },
-  { src: security, at: spot('leaks'), tab: 'Fuites', alt: 'Security Center : quatre comptes dont le mot de passe apparaît dans des fuites publiques.',
+  { src: security, at: spot('leaks'), phone: phoneSecurity, row: row('leaks'), tab: 'Fuites', alt: 'Security Center : quatre comptes dont le mot de passe apparaît dans des fuites publiques.',
     title: 'Les fuites connues, vérifiées discrètement', text: 'La recherche passe par la base publique Pwned Passwords. Votre mot de passe ne quitte pas l’appareil : seul un fragment de son empreinte est envoyé.' },
-  { src: rotation, at: spot('both'), tab: 'Rotation', alt: 'Rotation interrompue : l’ancien et le nouveau mot de passe sont conservés côte à côte.',
+  { src: rotation, at: spot('both'), phone: phoneRotation, row: row('both'), tab: 'Rotation', alt: 'Rotation interrompue : l’ancien et le nouveau mot de passe sont conservés côte à côte.',
     title: 'Un doute ? Les deux sont gardés', text: 'Si le site ne répond pas clairement, KEYGUARD conserve l’ancien et le nouveau mot de passe jusqu’à ce que la situation soit tranchée.' },
 ];
 
@@ -34,9 +41,15 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Place la caméra : à 0 toute la fenêtre est visible, à 1 le détail la remplit. */
 function pose([x, y, w, h]: Spot, t: number) {
-  const z = 1 + (clamp(0.9 / Math.max(w, h), 1.2, 2.5) - 1) * t;
+  const z = 1 + (clamp(0.94 / Math.max(w, h), 1, 2.5) - 1) * t;
   const shift = (c: number) => clamp(0.5 - c * z, 1 - z, 0) * 100;
   return `translate(${shift(x + w / 2)}%, ${shift(y + h / 2)}%) scale(${z})`;
+}
+
+/** Sur téléphone, l'image garde sa largeur entière et glisse vers le détail : aucun mot n'est coupé sur les côtés. */
+function slide([y, h]: [number, number], t: number, view: number) {
+  const top = h < view ? y - (view - h) / 2 : y - 0.012;
+  return `translateY(${-clamp(top, 0, Math.max(0, 1 - view)) * t * 100}%)`;
 }
 
 /** Appelle `draw` à chaque défilement, une fois par image au plus. */
@@ -83,7 +96,7 @@ export function Landing({ onCreate, onPair }: { onCreate: () => void; onPair: ()
             <li>La synchronisation n’existe que si vous installez votre propre serveur. Il ne reçoit que des données chiffrées.</li>
             <li>Vous pouvez tout exporter ou tout effacer depuis les Paramètres.</li></ul></details>
           <p className="fine">Prototype non audité. N’y mettez pas encore vos mots de passe les plus importants.</p>
-          <p className="hero-word" aria-hidden="true">KEYGUARD</p>
+          <p className="end-word" aria-hidden="true">KEYGUARD</p>
         </section>
       </main>
     </div>
@@ -97,7 +110,7 @@ function Hero({ children }: { children: ReactNode }) {
   const [password, setPassword] = useState(fresh);
   const [n, setN] = useState(0);
   const [flat, setFlat] = useState(false);
-  const box = useRef<HTMLElement>(null), canvas = useRef<HTMLCanvasElement>(null), inside = useRef<HTMLDivElement>(null), front = useRef<HTMLDivElement>(null), word = useRef<HTMLParagraphElement>(null);
+  const box = useRef<HTMLElement>(null), canvas = useRef<HTMLCanvasElement>(null), inside = useRef<HTMLDivElement>(null), front = useRef<HTMLDivElement>(null), free = useRef<HTMLDivElement>(null), word = useRef<HTMLParagraphElement>(null);
   const scene = useRef<Scene | null>(null), first = useRef(password), depth = useRef(0);
   const world = WORLDS[n % WORLDS.length]!;
 
@@ -106,7 +119,7 @@ function Hero({ children }: { children: ReactNode }) {
     void import('./scene').then(async m => {
       await document.fonts.ready;
       if (gone || !canvas.current) return;
-      scene.current = m.createScene(canvas.current, first.current, WORLDS[0]!, still(), hole => {
+      scene.current = m.createScene(canvas.current, first.current, WORLDS[0]!, still(), () => free.current!.getBoundingClientRect(), hole => {
         const e = inside.current; if (!e) return;
         const done = depth.current > 0.985;
         e.style.visibility = hole ? 'visible' : 'hidden'; e.style.clipPath = done ? 'none' : hole?.path ?? 'none';
@@ -119,7 +132,7 @@ function Hero({ children }: { children: ReactNode }) {
 
   useScroll(() => {
     const e = box.current; if (!e) return;
-    const run = e.offsetHeight - innerHeight, t = run > 40 ? clamp(-e.getBoundingClientRect().top / run) : 0;
+    const run = e.offsetHeight - (e.firstElementChild as HTMLElement).offsetHeight, t = run > 40 ? clamp(-e.getBoundingClientRect().top / run) : 0;
     depth.current = clamp(t / 0.86); scene.current?.dive(depth.current);
     const out = 1 - clamp(depth.current / 0.24);
     front.current!.style.opacity = String(out); front.current!.inert = out < 0.1;
@@ -133,7 +146,7 @@ function Hero({ children }: { children: ReactNode }) {
   return (
     <section className={flat ? 'hero flat' : 'hero'} ref={box} style={{ '--world': world.bg } as CSSProperties}>
       <div className="hero-pin">
-        <p className="hero-word" ref={word} aria-hidden="true">{[...'KEYGUARD'].map((c, i) => <span key={i} style={{ animationDelay: `${i * 45}ms` }}>{c}</span>)}</p>
+        <div className="hero-free" ref={free}><p className="hero-word" ref={word} aria-hidden="true">{[...'KEYGUARD'].map((c, i) => <span key={i} style={{ animationDelay: `${i * 45}ms` }}>{c}</span>)}</p></div>
         {flat ? <div className="hero-logo"><Logo size={260} /></div> : <canvas ref={canvas} aria-hidden="true" />}
         <div className="hero-front" ref={front}>
           <div className="hero-say">
@@ -146,7 +159,7 @@ function Hero({ children }: { children: ReactNode }) {
             <button type="button" className="spinner" onClick={renew}><RefreshCw size={20} />Renouveler</button>
           </div>
         </div>
-        <div className="hero-in" ref={inside} aria-hidden="true"><img src={vault} alt="" /></div>
+        <div className="hero-in" ref={inside} aria-hidden="true"><picture><source media="(max-aspect-ratio: 1/1)" srcSet={phoneVault} /><img src={vault} alt="" /></picture></div>
       </div>
     </section>
   );
@@ -154,9 +167,10 @@ function Hero({ children }: { children: ReactNode }) {
 
 /** La fenêtre reste en place, la caméra suit le texte : recul, changement d'écran, plongée dans le détail. */
 function Tour() {
-  const texts = useRef<(HTMLElement | null)[]>([]), images = useRef<(HTMLImageElement | null)[]>([]);
+  const stage = useRef<HTMLDivElement>(null), texts = useRef<(HTMLElement | null)[]>([]), images = useRef<(HTMLImageElement | null)[]>([]);
   useScroll(() => {
-    const narrow = innerWidth < 860, line = innerHeight * (narrow ? 0.72 : 0.5);
+    const stacked = matchMedia(STACKED).matches, box = stage.current!.getBoundingClientRect(), line = stacked ? (Math.max(box.bottom, 0) + innerHeight) / 2 : innerHeight / 2 + 26;
+    const win = stage.current!.firstElementChild!, view = win.clientHeight / (win.clientWidth * data.phone.h / data.phone.w);
     const mid = texts.current.map(e => { const r = e!.getBoundingClientRect(); return r.top + r.height / 2; });
     let i = 0; while (i < mid.length - 1 && mid[i + 1]! <= line) i++;
     // `gap` va de 0 (texte i au centre) à 1 (texte i+1 au centre).
@@ -167,7 +181,7 @@ function Tour() {
       if (!im) return;
       const zoom = k === i ? intro * (1 - ease(clamp((gap - 0.18) / 0.3))) : k === i + 1 ? ease(clamp((gap - 0.52) / 0.3)) : 0;
       const over = ease(clamp((gap - 0.44) / 0.12));
-      im.style.transform = pose(SHOTS[k]!.at, zoom);
+      im.style.transform = stacked ? slide(SHOTS[k]!.row, zoom, view) : pose(SHOTS[k]!.at, zoom);
       im.style.opacity = String(k === i ? 1 : k === i + 1 ? over : 0);
       im.style.zIndex = String(k === i + 1 ? 2 : 1);
     });
@@ -175,7 +189,7 @@ function Tour() {
   });
   return (
     <section className="tour" aria-label="Visite guidée">
-      <div className="tour-stage"><div className="win">{SHOTS.map((s, k) => <img key={s.tab} ref={e => { images.current[k] = e; }} src={s.src} width={data.w} height={data.h} alt={s.alt} style={{ opacity: k ? 0 : 1 }} />)}</div></div>
+      <div className="tour-stage" ref={stage}><div className="win">{SHOTS.map((s, k) => <picture key={s.tab}><source media={STACKED} srcSet={s.phone} /><img ref={e => { images.current[k] = e; }} src={s.src} alt={s.alt} style={{ opacity: k ? 0 : 1 }} /></picture>)}</div></div>
       <div className="tour-texts">{SHOTS.map((s, k) => <article key={s.tab} ref={e => { texts.current[k] = e; }}><h2>{s.title}</h2><p>{s.text}</p></article>)}</div>
     </section>
   );

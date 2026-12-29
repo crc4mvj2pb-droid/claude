@@ -41,6 +41,24 @@ await Promise.all([
   })(),
   (async () => {
     for (const width of [360, 768]) await step(`aucun débordement à ${width} px`, async () => { const p = await open(gl, { viewport: { width, height: 780 } }); eq(await p.evaluate(() => document.documentElement.scrollWidth), width, 'largeur'); await p.close(); });
+    for (const [width, height] of [[320, 568], [390, 664], [430, 932], [667, 320], [844, 390], [768, 1024], [1024, 700], [1920, 1080]]) await step(`tout le texte tient à ${width} × ${height}`, async () => {
+      const p = await open(gl, { viewport: { width, height } }); await p.locator('canvas[data-ready]').waitFor();
+      const bad = await p.evaluate(() => {
+        const out = [], boxes = [...document.querySelectorAll('.hero h1, .hero-say > p, .hero-say .btn, .hero-try code, .hero-try button')].map(e => [e, e.getBoundingClientRect()]);
+        for (const [e, r] of boxes) {
+          if (r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`hors écran : ${e.textContent.slice(0, 20)}`);
+          if (e.tagName !== 'CODE' && e.scrollWidth > e.clientWidth + 1) out.push(`coupé : ${e.textContent}`);
+          for (const [f, q] of boxes) if (e !== f && r.left < q.right - 1 && q.left < r.right - 1 && r.top < q.bottom - 1 && q.top < r.bottom - 1) out.push(`superposés : ${e.className} ${f.className}`);
+        }
+        const free = document.querySelector('.hero-free').getBoundingClientRect(), say = document.querySelector('.hero-say h1').getBoundingClientRect();
+        if (free.height < 120 || (free.bottom > say.top + 1 && free.left < say.right - 1)) out.push('le cadenas n’a pas sa place');
+        const stage = document.querySelector('.tour-stage'), stacked = getComputedStyle(document.querySelector('.tour')).display === 'block';
+        const room = stacked ? innerHeight - 60 - stage.offsetHeight : innerHeight - 60;
+        for (const a of document.querySelectorAll('.tour article')) { const h = a.lastElementChild.getBoundingClientRect().bottom - a.firstElementChild.getBoundingClientRect().top; if (h > room) out.push(`visite : ${Math.round(h)} px pour ${Math.round(room)}`); }
+        return out;
+      });
+      await p.close(); if (bad.length) throw new Error(bad.join(' | '));
+    });
     await step('mouvement réduit : pas de plongée, tout reste lisible', async () => { const p = await open(gl, { reducedMotion: 'reduce' }); await p.locator('canvas[data-ready]').waitFor(); await scroll(p, 0.8); eq(await p.locator('.hero-in').evaluate(e => getComputedStyle(e).visibility), 'hidden', 'serrure'); await p.close(); });
     const plain = await chromium.launch({ args: ['--disable-gpu', '--disable-3d-apis'] });
     await step('sans WebGL : le logo remplace la scène', async () => { const p = await open(plain); await p.locator('.hero.flat .hero-logo').waitFor(); await p.getByRole('button', { name: 'Explorer la démo' }).first().click(); await p.locator('.shell').waitFor(); await p.close(); });
