@@ -179,7 +179,7 @@ class Flora:
         return out
 
 
-def forest(fl, b, sun_axis=math.radians(-146)):
+def forest(fl, b, sun_axis=math.radians(-146), glade=7):
     rnd = random.Random(11)
     cx, cy, r0 = b["x"], -b["y"], b["radius"]
     kinds = [("oak1", 11), ("ash1", 11), ("pine1", 14), ("oak2", 13), ("ash2", 12), ("pine2", 18), ("oak1", 11), ("aspen1", 10), ("pine1", 14), ("ash1", 11), ("aspen2", 13)]
@@ -197,7 +197,7 @@ def forest(fl, b, sun_axis=math.radians(-146)):
                 continue
             k += 1
             yield (cx + math.cos(a) * d, cy + math.sin(a) * d)
-    for i, (x, y) in enumerate(spots(290, r0 + 7, r0 + 82, 1.35)):
+    for i, (x, y) in enumerate(spots(290, r0 + glade, r0 + 82, 1.35)):
         key, h = kinds[i % len(kinds)]
         fl.plant("rideau", key, h, (x, y, -.12), rnd.random() * math.tau, .75 + rnd.random() * .55)
     for i, (x, y) in enumerate(spots(340, 105, 175, .8, False)):

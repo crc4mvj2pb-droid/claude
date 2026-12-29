@@ -1,6 +1,6 @@
 """Film d'accueil piloté au défilement, en un seul plan : plan, tracé lumineux, maquette, terrain, chantier, maison, visite.
 
-Usage : python scripts/film.py job.json image[,image…] [échelle %]     (images de 0 à TOTAL - 1)
+Usage : python scripts/film.py job.json image[,image…] [échelle %] [geo]     (images de 0 à TOTAL - 1)
 """
 import json
 import math
@@ -18,24 +18,36 @@ import shaders  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import film_decor as D  # noqa: E402
 
-TOTAL = 230
-SHIFT = 18  # décalage entre les images et l'horloge des étapes d'après chantier
+SHIFT = 18  # décalage entre l'horloge « t » et celle des étapes d'après chantier
 job = json.load(open(sys.argv[1]))
-frames = [float(x) if "." in x else int(x) for x in sys.argv[2].split(",")]  # 150.5 : image intermédiaire
-trees = job["backdrop"].pop("trees")
-job["backdrop"]["trees"] = 0
-lib, cam = R.setup(job)
-scene = bpy.context.scene
-scene.render.use_persistent_data = min(frames) >= 107  # sinon les limites de construction ne sont pas relues d'une image à l'autre
-scene.render.resolution_percentage = int(sys.argv[3]) if len(sys.argv) > 3 else 100
-scene.cycles.adaptive_threshold = .06
-scene.cycles.transparent_max_bounces = 24
-scene.cycles.max_bounces, scene.cycles.diffuse_bounces, scene.cycles.glossy_bounces = 5, 3, 2
 
 
 def ease(t, lo, hi):
     x = min(1, max(0, (t - lo) / (hi - lo)))
     return x * x * (3 - 2 * x)
+
+
+# L'horloge du film : combien de temps « t » passe à chaque image. On ralentit en franchissant la baie, puis on marche.
+CLOCK, _t = [], 0.0
+while _t < 217:
+    CLOCK.append(_t)
+    _t += 1.6 - .15 * ease(_t, 38, 46) - .55 * ease(_t, 126, 142) + .45 * ease(_t, 183, 192) - .5 * ease(_t, 208, 217)
+if sys.argv[2] == "total":
+    print("TOTAL", len(CLOCK))
+    sys.exit()
+frames = [float(x) if "." in x else int(x) for x in sys.argv[2].split(",")]  # 12.25 : entre deux images
+GEO = len(sys.argv) > 4 and sys.argv[4] == "geo"  # seulement la profondeur exacte, pour film-tween.py
+name = lambda q: f"{int(q):03d}" + (f"_{round(q % 1 * 100):02d}" if q % 1 else "")  # noqa: E731
+clock = lambda q: CLOCK[int(q)] + (CLOCK[min(int(q) + 1, len(CLOCK) - 1)] - CLOCK[int(q)]) * (q % 1)  # noqa: E731
+trees = job["backdrop"].pop("trees")
+job["backdrop"]["trees"] = 0
+lib, cam = R.setup(job)
+scene = bpy.context.scene
+scene.render.use_persistent_data = clock(min(frames)) >= 107  # sinon les limites de construction ne sont pas relues d'une image à l'autre
+scene.render.resolution_percentage = int(sys.argv[3]) if len(sys.argv) > 3 else 100
+scene.cycles.adaptive_threshold = .06
+scene.cycles.transparent_max_bounces = 24
+scene.cycles.max_bounces, scene.cycles.diffuse_bounces, scene.cycles.glossy_bounces = 5, 3, 2
 
 
 def link(o, coll=bpy.context.collection):
@@ -183,9 +195,7 @@ for loc, size, power, color in (((2, 16, 30), 9, 30000, (1, .62, .3)), ((34, -30
 for o in [o for o in bpy.data.objects if o.name.startswith(("tree|", "far|"))]:
     bpy.data.objects.remove(o)
 flora = D.Flora(job["flora"])
-D.forest(flora, job["backdrop"])
-for x, y, key, h, a in ((-6.5, 5, "oak1", 10, 0), (21.5, 12.5, "aspen1", 8, 1), (23.5, 9, "aspen2", 9.5, 2), (-5, -6.5, "ash2", 11, 3), (20.5, -5, "oak2", 11, 4), (12.5, -9, "ash1", 9.5, 5), (3, -10, "pine1", 13, 6), (26, -2, "pine2", 16, 7)):
-    flora.plant("rideau", key, h, (x, -y, -.12), a)
+D.forest(flora, job["backdrop"], glade=18)  # la caméra tourne dans la clairière
 D.furnish(flora, job["out"] + "_tmp" if os.makedirs(job["out"] + "_tmp", exist_ok=True) is None else "")
 clay, clay_trees = D.maquette(flora, [(-5.5, -7, "oak1", 6), (-4.5, 3, "ash1", 7), (20, -11, "aspen1", 6), (21.5, -4, "ash2", 7.5), (12.5, 6, "oak1", 7), (4, 6.5, "pine1", 8), (18.5, -17, "ash1", 5), (-3.5, -17.5, "aspen1", 5)])
 for o in [o for o in bpy.data.objects if o.name.startswith(("ground|", "loin"))]:
@@ -230,7 +240,29 @@ grp.links.new(mu.outputs[0], mx.inputs[0])
 grp.links.new(rl.outputs["Image"], mx.inputs[6])
 grp.links.new(mx.outputs[2], gl.inputs["Image"])
 grp.links.new(gl.outputs["Image"], out.inputs[0])
+# Profondeur de chaque image : film-tween.py en tire les vues intermédiaires exactes.
+scene.view_layers[0].use_pass_z = True
+zo = grp.nodes.new("CompositorNodeOutputFile")
+zo.format.media_type, zo.format.file_format, zo.format.color_depth = "IMAGE", "OPEN_EXR", "32"
+zo.file_output_items.new("FLOAT", "z")
+zo.directory = os.path.join(job["out"], "z")
+os.makedirs(zo.directory, exist_ok=True)
+grp.links.new(rl.outputs["Depth"], zo.inputs[0])
 scene.render.compositor_device = "CPU"
+if GEO:  # un rayon par pixel ; les vitrages s'effacent, les fils lumineux deviennent pleins
+    zo.directory = os.path.join(job["out"], "geo")
+    os.makedirs(zo.directory, exist_ok=True)
+    zo.format.color_depth, zo.format.exr_codec = "16", "ZIP"
+    for m in {q.material for o in bpy.data.objects if o.type == "MESH" for q in o.material_slots if q.material}:
+        if m.name.startswith(("cy_glass", "cy_water")):
+            t = m.node_tree
+            tr = t.nodes.new("ShaderNodeBsdfTransparent" if "glass" in m.name else "ShaderNodeEmission")
+            t.links.new(tr.outputs[0], next(q for q in t.nodes if q.type == "OUTPUT_MATERIAL").inputs["Surface"])
+    t = mat_glow.node_tree
+    t.links.new(t.nodes.new("ShaderNodeEmission").outputs[0], next(q for q in t.nodes if q.type == "OUTPUT_MATERIAL").inputs["Surface"])
+    scene.cycles.use_denoising, scene.cycles.use_adaptive_sampling, scene.cycles.max_bounces, scene.cycles.filter_width = False, False, 0, .01
+    grp.links.remove(out.inputs[0].links[0])
+    grp.links.new(rl.outputs["Image"], out.inputs[0])
 scene.compositing_node_group = grp
 scene.render.use_compositing = True
 
@@ -280,7 +312,7 @@ def bound(names):
 
 
 HOUSE = ("walls", "openings", "furniture", "slab", "floor", "roof", "site")
-building = min(frames) < 107
+building = clock(min(frames)) < 107
 if building:
     bound((*HOUSE, "maquette", "ossature", "solives", "dalle"))
 
@@ -347,19 +379,24 @@ leaves = [(sliding(6.85, 8.53, 1.68, 0), 112, 119), (sliding(4.165, 5.65, -1.5, 
 for q in [o for l in leaves for o, _ in l[0]]:
     base[q.name] = (q.location.copy(), q.scale.copy())
 
-# Caméra : (image, position, cible, focale, exposition), repère du modèle (x, altitude, y du plan). Une seule trajectoire, sans coupe.
-KEYS = [
-    (0, (-6, 8, 29), (7.6, -1.5, 6), 32, 0), (22, (-11.5, 11.5, 27.5), (8.2, 1.6, 4.8), 31, 0), (43, (-13, 12.5, 27), (8.2, 2.2, 4.4), 30, -1.45), (64, (-14, 8.5, 25), (8.2, 2.0, 4.4), 30, -1.3), (88, (-10, 5.2, 27), (8.4, 3, 4), 30, -1.35), (118, (-2, 2.2, 27), (8.8, 3.4, 4), 28, -1.6),
-    (130, (4.5, 1.75, 21), (8.0, 2.1, 4), 26, -1.6), (139, (7.4, 1.6, 12.6), (6.6, 1.5, 3), 22, -1.6), (145, (7.65, 1.55, 8.6), (3.4, 1.3, 2.6), 20, -1.1),
+# Caméra : (t, position, cible, focale, exposition), repère du modèle (x, altitude, y du plan). Une seule trajectoire, sans coupe :
+# la table, un tour complet de la maison pendant le chantier, l'entrée par la baie, la visite, la terrasse, puis un recul au-dessus du bassin.
+KEYS = [(0, (-6, 8, 29), (7.6, -1.5, 6), 32, 0), (22, (-11.5, 11.5, 27.5), (8.2, 1.6, 4.8), 31, 0)]
+RING = [(0, 31.1, 12.5), (.2, 28, 10.5), (.45, 24.5, 7.5), (.65, 24, 6), (.82, 23.5, 4), (1, 22, 2.3)]  # avancement, rayon, altitude
+for i in range(13):
+    u = i / 12
+    q = u - .35 * math.sin(math.tau * u) / math.tau  # départ et arrivée plus lents
+    a = math.radians(133.7 + 288 * q)
+    j = max(0, min(len(RING) - 2, sum(1 for k in RING[1:] if k[0] <= u)))
+    e = ease(u, RING[j][0], RING[j + 1][0])
+    rad, alt = (RING[j][k] + (RING[j + 1][k] - RING[j][k]) * e for k in (1, 2))
+    KEYS.append((43 + 75 * u, (8.5 + math.cos(a) * rad, alt, 4.5 + math.sin(a) * rad), (8.2 + .3 * u, 2.2 + 1.0 * u, 4.4), 30 - 2 * u, -1.45 - .12 * u))
+KEYS += [
+    (130, (10.6, 1.8, 19.6), (7.6, 2.1, 4), 25, -1.6), (139, (8.1, 1.6, 12.6), (6.4, 1.5, 3), 22, -1.6), (145, (7.65, 1.55, 8.6), (3.4, 1.3, 2.6), 20, -1.1),
     (152, (5.7, 1.5, 5.6), (2.4, 1.15, 1.0), 19, -.8), (160, (3.3, 1.6, 4.75), (4.6, 1.05, -1.5), 18, -.7), (167, (1.3, 1.5, 4.1), (11, 1.15, 7.2), 18, -.55), (174, (4.2, 1.5, 4.9), (9.6, 1.1, 11.0), 19, -.9),
-    (179, (4.93, 1.5, 8.2), (5.4, 1.0, 17), 20, -1.6), (187, (7.2, 1.7, 12.7), (1.5, .3, 19.5), 21, -1.7),
+    (179, (4.93, 1.5, 8.2), (5.4, 1.0, 17), 20, -1.5), (187, (6.6, 1.8, 13.0), (-1, .9, 20), 21, -1.6), (194, (10.5, 2.4, 18.2), (0, 1.6, 14), 22, -1.6),
+    (201, (12.2, 3.6, 24.5), (5, 2.4, 6), 24, -1.6), (209, (8, 5.2, 28), (6, 2.9, 4), 26, -1.55), (218, (1.5, 6.4, 30.5), (3.6, 3, 4.2), 28, -1.5),
 ]
-# Dans la maison, l'horloge ralentit : on marche, on ne vole pas.
-clock, acc = [], 0.0
-for i in range(TOTAL * 2 + 2):
-    clock.append(acc)
-    acc += .5 * (1 - .45 * ease(i / 2, 128, 142))
-END = clock[(TOTAL - 1) * 2]
 
 
 def at(f, i):
@@ -375,8 +412,8 @@ def at(f, i):
     return p0 * (2 * u**3 - 3 * u**2 + 1) + m0 * h * (u**3 - 2 * u**2 + u) + p1 * (-2 * u**3 + 3 * u**2) + m1 * h * (u**3 - u**2)
 
 
-for frame in [q for q in frames if not os.path.exists(os.path.join(job["out"], f"{int(q):03d}{'_5' if q % 1 else ''}.png"))]:
-    t = clock[int(frame * 2)] * (187 / END if frame > 142 else 1)
+for frame in [q for q in frames if not os.path.exists(os.path.join(job["out"], f"geo/{name(q)}_z.exr" if GEO else f"{name(q)}.png"))]:
+    t = clock(frame)
     f = t - SHIFT
     day = ease(t, 41, 60)  # du bureau à la lumière du soir
     front = 5 + 245 * max(0, (t - 42) / 22) ** 2.2 if t > 42 else 0
@@ -469,14 +506,19 @@ for frame in [q for q in frames if not os.path.exists(os.path.join(job["out"], f
     cam.location, cam.data.shift_y, cam.data.lens = pos, 0, at(t, 3).x
     cam.data.clip_start = .05
     cam.rotation_euler = (tgt - pos).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.view_layer.update()
     cam.data.dof.use_dof = t < 60
     cam.data.dof.focus_distance = (R.P((8, 1, 6)) - pos).length
     cam.data.dof.aperture_fstop = .018 * 60 ** ease(t, 40, 60)
     vs.exposure = expo
     scene.cycles.adaptive_threshold = .1 if f > 118 else .06
     scene.cycles.use_light_tree = t < 60 or f >= 118  # inutile dehors, où le soleil domine
-    scene.cycles.seed = int(frame * 2)
-    scene.cycles.samples = 26 if 124 < f < 158 else 18
-    scene.render.filepath = os.path.join(job["out"], f"{int(frame):03d}{'_5' if frame % 1 else ''}.png")
-    bpy.ops.render.render(write_still=True)
+    scene.cycles.seed = int(frame * 4)
+    scene.cycles.samples = 22 if 124 < f < 158 else 15
+    scene.render.filepath = os.path.join(job["out"], f"{name(frame)}.png")
+    zo.file_name = name(frame) + "_"
+    json.dump({"t": t, "m": [list(q) for q in cam.matrix_world.normalized()], "lens": cam.data.lens, "sensor": cam.data.sensor_width}, open(os.path.join(zo.directory, name(frame) + ".json"), "w"))
+    if GEO:
+        cam.data.dof.use_dof, scene.cycles.samples = False, 1
+    bpy.ops.render.render(write_still=not GEO)
     print("IMAGE", frame, flush=True)

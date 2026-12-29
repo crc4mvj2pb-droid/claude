@@ -3,81 +3,126 @@ import { useEffect, useRef, useState } from "react";
 import data from "./film.json";
 
 const film: { total: number; step: number; frames: number[] } = data;
+const LAST = film.total - 1;
 
 type Chapter = { at: number; label: string; a: string; b: string; text: string };
-/** `at` : première image du chapitre dans scripts/film.py. */
-const CHAPTERS: Chapter[] = [
-  { at: 0, label: "Le plan", a: "Du plan", b: "à la porte d'entrée", text: "Importez votre plan. Voyez la maison se construire, puis entrez." },
-  { at: 22, label: "La maquette", a: "Il prend", b: "du volume", text: "Murs, étages, ouvertures : la maquette sort de la feuille, à l'échelle." },
-  { at: 44, label: "Le terrain", a: "Elle prend", b: "racine", text: "Le terrain, les arbres, la lumière : la maquette quitte la table et passe en grandeur réelle." },
-  { at: 60, label: "La structure", a: "Sous la peau,", b: "l'ossature", text: "Hauteurs, ouvertures et cloisons suivent votre dessin, mur par mur." },
-  { at: 78, label: "Les murs", a: "Mur après mur,", b: "elle se construit", text: "Façades, menuiseries, toiture : essayez les matières jusqu'à trouver la vôtre." },
-  { at: 108, label: "La maison", a: "Votre maison,", b: "ce soir", text: "Le jardin, le bassin, la lumière de sept heures. Tournez autour librement." },
-  { at: 139, label: "L'entrée", a: "Entrez,", b: "c'est ouvert", text: "La baie coulisse. Vous marchez à hauteur d'œil." },
-  { at: 158, label: "La cuisine", a: "Bienvenue", b: "chez vous", text: "Avancez de pièce en pièce, au rythme de votre défilement." },
-  { at: 192, label: "Le séjour", a: "Le séjour,", b: "plein sud", text: "Vérifiez les volumes, le soleil et la vue avant le premier coup de pelle." },
-  { at: 216, label: "La terrasse", a: "Et si c'était", b: "la vôtre ?", text: "Trois crédits offerts, sans carte bancaire." },
-];
-const LAST = film.total - 1, STEP = film.step;
-for (const c of CHAPTERS) c.at *= STEP;
-// Un seul plan, sans coupe : le défilement avance d'un pas régulier, un peu plus lent au départ, pour la maquette.
-const M = 74 * STEP, A = 0.36;
-const frameAt = (p: number) => (p < A ? (p / A) * M : M + ((p - A) / (1 - A)) * (LAST - M));
-const progressAt = (f: number) => (f < M ? (f / M) * A : A + ((f - M) / (LAST - M)) * (1 - A));
+/** `at` : image de scripts/film.py où le chapitre commence. Les titres vivent entre deux repères, au rythme du défilement. */
+const CHAPTERS: Chapter[] = ([
+  { at: 0, label: "Le plan", a: "Du plan", b: "à la porte d'entrée", text: "Importez votre plan. Défilez : la maison se construit, puis vous y entrez." },
+  { at: 12, label: "La maquette", a: "Il prend", b: "du volume", text: "Murs, étages, ouvertures : la maquette sort de la feuille, à l'échelle." },
+  { at: 28, label: "Le terrain", a: "Elle prend", b: "racine", text: "Le terrain, les arbres, la lumière : la maquette quitte la table et passe en grandeur réelle." },
+  { at: 39, label: "La structure", a: "Sous la peau,", b: "l'ossature", text: "Hauteurs, ouvertures et cloisons suivent votre dessin, mur par mur." },
+  { at: 53, label: "Les murs", a: "Mur après mur,", b: "elle se construit", text: "Façades, menuiseries, toiture : essayez les matières jusqu'à trouver la vôtre." },
+  { at: 75, label: "La maison", a: "Votre maison,", b: "ce soir", text: "Le jardin, le bassin, la lumière de sept heures. Faites-en le tour." },
+  { at: 94, label: "L'entrée", a: "Entrez,", b: "c'est ouvert", text: "La baie coulisse. Vous marchez à hauteur d'œil." },
+  { at: 110, label: "La cuisine", a: "Bienvenue", b: "chez vous", text: "Avancez de pièce en pièce, à votre rythme." },
+  { at: 126, label: "Le séjour", a: "Le séjour,", b: "plein sud", text: "Vérifiez les volumes, le soleil et la vue avant le premier coup de pelle." },
+  { at: 141, label: "La terrasse", a: "Dehors,", b: "la soirée commence", text: "Le bassin, les transats, la lisière : tout est à sa place." },
+  { at: 158, label: "La vôtre", a: "Et si c'était", b: "la vôtre ?", text: "Partez d'un plan, d'un modèle 3D ou d'un croquis. Trois crédits offerts, sans carte bancaire." },
+] satisfies Chapter[]).map((c) => ({ ...c, at: c.at * film.step }));
+const END = CHAPTERS.length - 1;
 
-/** Film Cycles piloté par le défilement, dessiné dans un canvas ; les images voisines sont fondues. */
-export function Film({ children }: { children: React.ReactNode }) {
-  const root = useRef<HTMLElement>(null), canvas = useRef<HTMLCanvasElement>(null), bar = useRef<HTMLElement>(null), [step, setStep] = useState(0);
+const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const ease = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t); };
+// Le film occupe tout le défilement, sauf un court temps d'arrêt au début et à la fin pour lire.
+const HEAD = 0.012, TAIL = 0.965;
+const frameAt = (p: number) => clamp((p - HEAD) / (TAIL - HEAD)) * LAST;
+const progressAt = (f: number) => HEAD + (f / LAST) * (TAIL - HEAD);
+
+/**
+ * Lecteur du film. Chaque position de défilement correspond à une vue, et une seule : rien n'est fondu.
+ * Les fichiers sont chargés du plus large au plus fin ; seules les vues proches de la position sont décodées, hors du fil principal.
+ */
+function player(cv: HTMLCanvasElement, dir: string) {
+  const ctx = cv.getContext("2d", { alpha: false })!, list = film.frames, index = new Map(list.map((n, k) => [n, k]));
+  const blobs = new Map<number, Blob>(), shots = new Map<number, ImageBitmap>(), busy = new Set<number>(), bad = new Set<number>(), abort = new AbortController();
+  const COARSE = 16, NEAR = 22;
+  let want = 0, way = 1, shown = -1, loading = 0, dead = false;
+  const keep = (n: number) => { const k = index.get(n)!; return k % COARSE === 0 || k === list.length - 1 || Math.abs(n - want) <= NEAR * 1.6; };
+  const decode = async (n: number) => {
+    if (busy.has(n) || shots.has(n)) return; busy.add(n);
+    try { const b = await createImageBitmap(blobs.get(n)!); if (dead) b.close(); else { shots.set(n, b); paint(); } } catch { bad.add(n); }
+    busy.delete(n);
+  };
+  const fetchOne = async (n: number) => {
+    loading++; busy.add(n);
+    try { const r = await fetch(`/images/${dir}/${String(n).padStart(3, "0")}.webp`, { signal: abort.signal }); if (!r.ok) throw 0; blobs.set(n, await r.blob()); } catch { bad.add(n); }
+    loading--; busy.delete(n); if (!dead) { if (keep(n)) void decode(n); pump(); }
+  };
+  // Ordre de chargement : la vue demandée, la trame large, puis de plus en plus fin autour de la position, dans le sens du mouvement.
+  const rank = (n: number) => {
+    const k = index.get(n)!, d = (n - want) * way, dist = d < 0 ? -d * 1.8 : d;
+    return dist < 5 ? dist : k % COARSE === 0 ? 5 + dist / 60 : k % 4 === 0 ? 20 + dist / 6 : 30 + dist / 3;
+  };
+  const pump = () => {
+    if (dead || loading >= 12) return;
+    const todo = list.filter((n) => !blobs.has(n) && !busy.has(n) && !bad.has(n)).sort((a, b) => rank(a) - rank(b)).slice(0, 12 - loading);
+    for (const n of todo) void fetchOne(n);
+  };
+  const paint = () => {
+    let best = -1; for (const n of shots.keys()) if (best < 0 || Math.abs(n - want) < Math.abs(best - want)) best = n;
+    if (best < 0 || best === shown) return;
+    const im = shots.get(best)!, W = cv.width, H = cv.height, z = Math.max(W / im.width, H / im.height), w = im.width * z, h = im.height * z;
+    ctx.drawImage(im, (W - w) / 2, (H - h) / 2, w, h); shown = best; cv.dataset.frame = String(best); cv.classList.add("on");
+  };
+  let last = -1;
+  return {
+    seek(f: number) {
+      const n = Math.round(f); if (n === last) return;
+      way = n >= last ? 1 : -1; last = want = n;
+      paint();
+      for (let i = 0; i <= NEAR; i++) for (const q of i ? [n + i * way, n - i * way] : [n]) if (Math.abs(q - n) <= (Math.sign(q - n) === way ? NEAR : NEAR / 2) && blobs.has(q)) void decode(q);
+      for (const [q, b] of shots) if (!keep(q) && q !== shown) { b.close(); shots.delete(q); }
+      pump();
+    },
+    size() { const r = Math.min(devicePixelRatio, 1.5); cv.width = Math.round(cv.clientWidth * r); cv.height = Math.round(cv.clientHeight * r); shown = -1; paint(); },
+    stop() { dead = true; abort.abort(); for (const b of shots.values()) b.close(); shots.clear(); blobs.clear(); },
+  };
+}
+
+export function Film({ children, end }: { children: React.ReactNode; end: React.ReactNode }) {
+  const root = useRef<HTMLElement>(null), canvas = useRef<HTMLCanvasElement>(null), texts = useRef<HTMLOListElement>(null), marks = useRef<HTMLElement>(null), [step, setStep] = useState(0);
   useEffect(() => {
-    const el = root.current!, cv = canvas.current!, ctx = cv.getContext("2d", { alpha: false })!;
-    const list = film.frames, dir = innerWidth < 900 ? "film-s" : "film";
-    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches, images = new Map<number, HTMLImageElement>();
-    const failed = new Set<number>(); let raf = 0, cur = -1, last = "", dead = false, fresh = 0;
-    const load = (i: number) => new Promise<void>((ok) => { if (images.has(i) || dead) return ok(); const im = new Image(); im.decoding = "async"; im.src = `/images/${dir}/${String(i).padStart(3, "0")}.webp`; im.onload = () => { (im.decode?.() ?? Promise.resolve()).catch(() => {}).then(() => { images.set(i, im); fresh++; ok(); }); }; im.onerror = () => { failed.add(i); ok(); }; });
-    // D'abord une image sur seize sur tout le film, puis le détail autour de la position : rien n'est chargé pour rien.
-    const start = async () => {
-      const coarse = [...new Set([0, ...list.filter((_, k) => k % 8 === 0), LAST])];
-      for (let k = 0; k < coarse.length && !dead; k += 12) await Promise.all(coarse.slice(k, k + 12).map(load));
-      while (!dead) {
-        const f = frameAt(Math.max(0, cur)), want = list.filter((i) => !images.has(i) && !failed.has(i) && i > f - 40 && i < f + 110).sort((a, b) => Math.abs(a - f - 12) - Math.abs(b - f - 12)).slice(0, 16);
-        // Les images lointaines quittent la mémoire ; le cache du navigateur les rendra si l'on revient en arrière.
-        for (const i of images.keys()) if (Math.abs(i - f) > 170 && !coarse.includes(i)) images.delete(i);
-        if (want.length) await Promise.all(want.map(load)); else await new Promise((ok) => setTimeout(ok, 120));
-      }
+    const el = root.current!, calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const film = player(canvas.current!, innerWidth < 900 ? "film-s" : "film"), items = [...texts.current!.children] as HTMLElement[];
+    let raf = 0, cur = -1, then = performance.now();
+    const text = (f: number) => items.forEach((li, k) => {
+      // Entrée et sortie des titres liées à la position : chaque ligne glisse derrière son cache, dans les deux sens.
+      const a = CHAPTERS[k].at, b = k < END ? CHAPTERS[k + 1].at : Infinity, len = Math.min(26, (Math.min(b, LAST) - a) * 0.34);
+      const on = k === 0 ? 1 : (f - a) / len, off = b === Infinity ? 0 : (f - (b - len)) / len;
+      li.style.visibility = on <= 0 || off >= 1 ? "hidden" : "visible";
+      [...li.children].forEach((c, i) => (c as HTMLElement).style.setProperty("--y", String(1 - ease(on * 1.5 - i * 0.2) - ease(off * 1.5 - i * 0.15))));
+    });
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      const b = el.getBoundingClientRect(), dt = Math.min(0.1, (now - then) / 1000); then = now;
+      if (b.bottom < -innerHeight) return;
+      const p = clamp(-b.top / (b.height - innerHeight));
+      cur = cur < 0 || calm || Math.abs(p - cur) < 0.00002 ? p : cur + (p - cur) * (1 - Math.exp(-dt * 11));
+      const f = frameAt(cur);
+      film.seek(f); text(f);
+      marks.current!.style.setProperty("--p", String(f / LAST));
+      setStep(CHAPTERS.reduce((s, c, k) => (f >= c.at ? k : s), 0));
     };
-    const near = (f: number, d: 1 | -1) => { for (let i = d < 0 ? Math.floor(f) : Math.ceil(f); i >= 0 && i <= LAST; i += d) if (images.has(i)) return i; return -1; };
-    const size = () => { const r = Math.min(devicePixelRatio, 1.5); cv.width = cv.clientWidth * r; cv.height = cv.clientHeight * r; last = ""; };
-    const put = (im: HTMLImageElement, alpha: number) => { const W = cv.width, H = cv.height, z = Math.max(W / im.width, H / im.height), w = im.width * z, h = im.height * z; ctx.globalAlpha = alpha; ctx.drawImage(im, (W - w) / 2, (H - h) / 2, w, h); };
-    const draw = () => {
-      raf = requestAnimationFrame(draw);
-      const b = el.getBoundingClientRect();
-      if (b.bottom < 0) return;
-      const p = Math.min(1, Math.max(0, -b.top / (b.height - innerHeight)));
-      cur = cur < 0 || calm ? p : cur + (p - cur) * 0.12;
-      const f = frameAt(cur), i = near(f, -1), j = near(f, 1);
-      setStep(CHAPTERS.reduce((s, q, k) => (f >= q.at - 0.5 ? k : s), 0));
-      if (bar.current) bar.current.style.transform = `scaleX(${cur})`;
-      const key = `${f.toFixed(2)}|${fresh}`;
-      if (key === last || (i < 0 && j < 0)) return;
-      last = key;
-      const lo = i < 0 ? j : i, hi = j < 0 ? i : j;
-      // Fondu réservé aux images voisines ; plus loin, il montrerait deux étapes à la fois.
-      if (hi - lo <= 2) { put(images.get(lo)!, 1); if (hi !== lo) put(images.get(hi)!, (f - lo) / (hi - lo)); } else put(images.get(f - lo < hi - f ? lo : hi)!, 1);
-      if (!cv.classList.contains("on")) cv.classList.add("on");
-    };
-    size(); addEventListener("resize", size); void start(); draw();
-    return () => { dead = true; cancelAnimationFrame(raf); removeEventListener("resize", size); };
+    film.size(); const size = () => film.size(); addEventListener("resize", size); raf = requestAnimationFrame(tick);
+    return () => { film.stop(); cancelAnimationFrame(raf); removeEventListener("resize", size); };
   }, []);
-  const go = (k: number) => { const el = root.current!; scrollTo({ top: el.offsetTop + (el.offsetHeight - innerHeight) * Math.min(1, progressAt(Math.min(LAST, CHAPTERS[k].at + (k ? 6 * STEP : 0)))), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
+  const go = (k: number) => {
+    const el = root.current!, next = k < END ? CHAPTERS[k + 1].at : LAST, f = k === 0 ? 0 : k === END ? LAST : CHAPTERS[k].at + (next - CHAPTERS[k].at) * 0.45;
+    scrollTo({ top: el.offsetTop + (el.offsetHeight - innerHeight) * (k === END ? 1 : progressAt(f)), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
   return (
     <section ref={root} className="film on-dark" id="transformation" aria-label="Du plan à la maison">
       <div className="film-stage">
-        <picture><img src="/images/film/000.webp" alt="Plan de maison posé sur une table à dessin" fetchPriority="high" /></picture>
+        <picture><source media="(max-width: 899px)" srcSet="/images/film-s/000.webp" /><img src="/images/film/000.webp" alt="Plan de maison posé sur une table à dessin" fetchPriority="high" /></picture>
         <canvas ref={canvas} aria-hidden="true" />
-        <ol className="film-text">{CHAPTERS.map((c, k) => { const T = k ? "h2" : "h1"; return <li key={c.label} className={k === step ? "on" : ""} inert={k !== step}><T>{c.a} <em>{c.b}</em></T><p>{c.text}</p>{(k === 0 || k === CHAPTERS.length - 1) && children}</li>; })}</ol>
-        <nav className="film-rail" aria-label="Chapitres du film">{CHAPTERS.map((c, k) => <button key={c.label} type="button" aria-current={k === step ? "step" : undefined} onClick={() => go(k)}><span>{c.label}</span></button>)}</nav>
+        <ol className="film-text" ref={texts}>{CHAPTERS.map((c, k) => { const T = k ? "h2" : "h1"; return (
+          <li key={c.label} inert={k !== step} style={{ visibility: k ? "hidden" : "visible" }}>
+            <T className="line"><span>{c.a}</span> <em>{c.b}</em></T><p className="line"><span>{c.text}</span></p>
+            {(k === 0 || k === END) && <div className="line go"><span>{k ? end : children}</span></div>}
+          </li>); })}</ol>
+        <nav ref={marks} className="film-time" aria-label="Chapitres du film">{CHAPTERS.map((c, k) => <button key={c.label} type="button" style={{ "--at": c.at / LAST } as React.CSSProperties} aria-current={k === step ? "step" : undefined} onClick={() => go(k)}><span>{c.label}</span></button>)}</nav>
         <p className={step === 0 ? "film-hint on" : "film-hint"} aria-hidden="true">Défilez pour construire</p>
-        <i ref={bar} className="film-bar" aria-hidden="true" />
       </div>
     </section>
   );
