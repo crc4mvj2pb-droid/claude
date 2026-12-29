@@ -418,6 +418,8 @@ for frame in [q for q in frames if not os.path.exists(os.path.join(job["out"], f
     for part, li, o, m in clay:
         a, b = {"site": (18, 24), "walls": (20 + li * 5, 28 + li * 5), "openings": (26 + li * 4, 32 + li * 4), "slab": (25, 30), "roof": (31, 38)}[part]
         z = job["levels"][min(li, 1)]["z"] if part != "roof" else 5.8
+        if part == "site":  # deux surfaces confondues : le lancer de rayons n'en verrait qu'une
+            m = Matrix.Translation((.004, .004, -.004)) @ m
         k = ease(t, a, b)
         o.matrix_world = Matrix.Translation((0, 0, (1 - k) * 2.6)) @ m if part in ("roof", "slab") else Matrix.Translation((0, 0, z * (1 - k) - .25 * (1 - k))) @ Matrix.Diagonal((1, 1, max(k, .002), 1)) @ m
         o.hide_render = k < .01 or t > (106 if part == "site" else 74)
@@ -460,8 +462,9 @@ for frame in [q for q in frames if not os.path.exists(os.path.join(job["out"], f
     gl.inputs["Threshold"].default_value = 14.0 ** day
     gl.inputs["Size"].default_value = .55
     vs = scene.view_settings
-    vs.use_white_balance = inside > .001
-    vs.white_balance_temperature = 6500 - 2100 * inside
+    warm = ease(f, 113, 124) * (1 - ease(f, 157, 164))
+    vs.use_white_balance = warm > .001
+    vs.white_balance_temperature = 6500 - 2100 * warm
     pos, tgt = R.P(at(t, 1)), R.P(at(t, 2))
     cam.location, cam.data.shift_y, cam.data.lens = pos, 0, at(t, 3).x
     cam.data.clip_start = .05
