@@ -77,10 +77,10 @@ Il est calculé dans Blender (Cycles) à partir du même modèle que le studio :
 
 1. Végétation, à partir du paquet npm `@dgreenheck/ez-tree` 1.1.0 (MIT) : `node scripts/film-flora.mjs <paquet> <flora>`
 2. `npx tsx scripts/film-job.ts <dossier du modèle> <tâche.json> <dossier des images> <flora>`
-3. `python scripts/film.py <tâche.json> 0,1,…,171` (Python avec `bpy`) calcule les images. `12.33` désigne une vue entre deux images ; ce qui existe déjà est conservé. La table (images 0 à 27), où les objets bougent, est rendue par tiers d'image.
+3. `python scripts/film.py <tâche.json> 0,1,…,171` (Python avec `bpy`) calcule les images. `12.33` désigne une vue entre deux images ; ce qui existe déjà est conservé. La table (images 0 à 27), où les objets bougent, est rendue par douzièmes d'image.
 4. Même commande suivie de `150 geo`, sur les tiers d'image à partir de 27 : la profondeur exacte de chaque vue, un rayon par pixel.
-5. `python scripts/film-tween.py <images> <vues> 3` produit les vues intermédiaires : géométrie exacte, couleurs reprises des deux images voisines là où elles voient le même point.
-6. `npx tsx scripts/film-images.ts <vues> 3` écrit les fichiers du site.
+5. `python scripts/film-tween.py <images> <vues>` produit un millier de vues du plan à la maison finie, puis trois par image pendant la visite : géométrie exacte, couleurs reprises des deux images voisines là où elles voient le même point.
+6. `npx tsx scripts/film-images.ts <vues>` écrit les fichiers du site.
 
 La page (`src/components/site/Film.tsx`) associe une vue à chaque position de défilement et n'en mélange jamais deux.
 
