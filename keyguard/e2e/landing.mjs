@@ -23,8 +23,9 @@ await Promise.all([
       if (a[0] === b[0] || a[1] === b[1] || b[0].length !== 14) throw new Error('rien n’a changé');
     });
     await step('le défilement ouvre la serrure puis l’écran entier', async () => {
-      const clip = () => p.evaluate(() => { const e = document.querySelector('.hero-in'); return [e.style.visibility, e.style.clipPath.slice(0, 4)].join(); });
-      await scroll(p, 0.8); eq(await clip(), 'visible,path', 'pendant'); await scroll(p, 1.68); eq(await clip(), 'visible,none', 'après'); await scroll(p, 0); eq((await clip()).split(',')[0], 'hidden', 'retour');
+      // On attend l'état voulu, sans durée fixe : sans carte graphique, une seule image peut prendre plus d'une seconde.
+      const reach = (y, want) => p.evaluate(v => scrollTo(0, v * innerHeight), y).then(() => p.waitForFunction(w => { const e = document.querySelector('.hero-in'); return `${e.style.visibility},${e.style.clipPath.slice(0, 4)}`.startsWith(w); }, want));
+      await reach(0.8, 'visible,path'); await reach(1.68, 'visible,none'); await reach(0, 'hidden');
     });
     await p.close();
   })(),
