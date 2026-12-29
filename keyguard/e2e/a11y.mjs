@@ -22,7 +22,7 @@ await step('témoin : l’outil voit bien un défaut volontaire', async () => {
   await p.evaluate(axe); const n = await p.evaluate(async () => { const e = document.createElement('button'); e.style.cssText = 'color:#222;background:#111'; e.textContent = 'Texte illisible'; document.body.append(e); const i = document.createElement('input'); document.body.append(i); const r = await axe.run(document); e.remove(); i.remove(); return r.violations.map(v => v.id); });
   if (!n.includes('color-contrast') || !n.includes('label')) throw new Error(n.join());
 }, p);
-await p.getByRole('button', { name: 'Explorer la démo' }).click(); await p.locator('.shell').waitFor();
+await p.getByRole('button', { name: 'Explorer la démo' }).first().click(); await p.locator('.shell').waitFor();
 for (const theme of ['Sombre', 'Clair']) {
   await go(p, 'preferences'); await p.getByRole('button', { name: theme }).click();
   for (const h of ['dashboard', 'vault', 'rotation', 'generator', 'security', 'preferences']) { await go(p, h); await check(`${theme} : ${h}`); }

@@ -15,8 +15,8 @@ const p = await ctx.newPage(); const errors = [];
 p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 const btn = n => p.getByRole('button', { name: n });
 
-await p.goto(url); await btn('Explorer la démo').waitFor(); await shot(p, 'welcome');
-await step('démo', async () => { await btn('Explorer la démo').click(); await p.getByText('Security Overview').waitFor(); await p.waitForTimeout(1100); await shot(p, 'dash'); });
+await p.goto(url); await btn('Explorer la démo').first().waitFor(); await shot(p, 'welcome');
+await step('démo', async () => { await btn('Explorer la démo').first().click(); await p.getByText('Security Overview').waitFor(); await p.waitForTimeout(1100); await shot(p, 'dash'); });
 const rotate = async name => {
   await go(p, 'rotation'); await btn('Planning').click();
   await p.locator('.plan-row', { hasText: name }).getByRole('button', { name: 'Lancer' }).click();
@@ -46,7 +46,8 @@ const cdp = await ctx.newCDPSession(p); await cdp.send('WebAuthn.enable');
 await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true, automaticPresenceSimulation: true } });
 const M = master();
 let code;
-await step('création', async () => { await btn('Quitter').click(); await btn('Créer mon coffre').click(); await p.getByLabel('Mot de passe maître', { exact: true }).fill(M); await p.getByLabel('Saisissez-le à nouveau').fill(M); await shot(p, 'create'); await btn('Créer le coffre').click(); await p.locator('.recovery').waitFor(); code = (await p.locator('.recovery span').allTextContents()).join('-'); await shot(p, 'kit'); await p.locator('input.mono').fill(code.slice(-4)); await btn('Ouvrir mon coffre').click(); await p.getByText('Votre coffre est prêt').waitFor(); });
+await step('filtres du coffre entiers sur un écran peu haut', async () => { await go(p, 'vault'); const old = p.viewportSize(); await p.setViewportSize({ width: 1280, height: 700 }); const h = await p.locator('.chips').first().evaluate(e => e.clientHeight); await p.setViewportSize(old); if (h < 40) throw new Error(`hauteur ${h}`); });
+await step('création', async () => { await btn('Quitter').click(); await btn('Créer mon coffre').first().click(); await p.getByLabel('Mot de passe maître', { exact: true }).fill(M); await p.getByLabel('Saisissez-le à nouveau').fill(M); await shot(p, 'create'); await btn('Créer le coffre').click(); await p.locator('.recovery').waitFor(); code = (await p.locator('.recovery span').allTextContents()).join('-'); await shot(p, 'kit'); await p.locator('input.mono').fill(code.slice(-4)); await btn('Ouvrir mon coffre').click(); await p.getByText('Votre coffre est prêt').waitFor(); });
 await step('ajout', async () => { await go(p, 'vault'); await btn('Ajouter').first().click(); await p.getByLabel('Nom du service').fill('Exemple'); await p.getByLabel('Site web').fill('javascript:alert(1)'); await p.getByText('Adresse non valide').waitFor(); await p.getByLabel('Site web').fill('exemple.fr'); await btn('Générer').click(); await shot(p, 'add'); await btn('Ajouter au coffre').click(); await p.locator('.detail h2', { hasText: 'Exemple' }).waitFor(); });
 await step('import CSV', async () => {
   await go(p, 'vault'); await btn('Importer').click();
@@ -67,6 +68,6 @@ await step('renouveler le code + changer le maître', async () => { await go(p, 
 let backup;
 await step('export', async () => { await btn('Exporter').click(); await btn('Copier le texte').click(); backup = await p.evaluate(() => navigator.clipboard.readText()); if (!backup.includes('keyguard-backup') || /exemple/i.test(backup)) throw new Error('backup'); await p.locator('dialog').getByRole('button', { name: 'Fermer' }).click(); });
 await step('code de récupération', async () => { await p.locator('.side-foot').getByRole('button', { name: 'Verrouiller' }).click(); await btn('Mot de passe oublié ?').click(); await p.getByLabel('Code de récupération').fill(code); await btn('Déverrouiller').click(); await p.locator('.shell').waitFor(); await go(p, 'vault'); await p.locator('.accounts b', { hasText: 'Exemple' }).waitFor(); });
-await step('historique + effacer + restaurer', async () => { await go(p, 'security'); await btn('Historique').click(); await p.getByText('Déverrouillage refusé').first().waitFor(); await shot(p, 'logins'); await go(p, 'preferences'); await btn('Effacer').click(); await p.getByLabel(/Écrivez/).fill('EFFACER'); await btn('Tout effacer').click(); await btn('Créer mon coffre').waitFor(); await p.locator('input[type=file]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(backup) }); await p.getByText('Bon retour').waitFor(); });
+await step('historique + effacer + restaurer', async () => { await go(p, 'security'); await btn('Historique').click(); await p.getByText('Déverrouillage refusé').first().waitFor(); await shot(p, 'logins'); await go(p, 'preferences'); await btn('Effacer').click(); await p.getByLabel(/Écrivez/).fill('EFFACER'); await btn('Tout effacer').click(); await btn('Créer mon coffre').first().waitFor(); await p.locator('input[type=file]').setInputFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(backup) }); await p.getByText('Bon retour').waitFor(); });
 await step('erreurs de page', async () => { const bad = errors.filter(e => !/ERR_FAILED/.test(e)); if (bad.length) throw new Error([...new Set(bad)].join('\n')); });
 await b.close(); stop(); finish();

@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import type { VaultHealth } from '../../core/security/analysis';
 import { DAY, isScheduled } from '../../core/security/analysis';
 import type { Account } from '../../core/types';
@@ -5,9 +6,21 @@ import { date, relative } from '../messages';
 
 export const scoreWord = (s: number) => (s >= 85 ? 'Excellent' : s >= 70 ? 'Bon' : s >= 50 ? 'À renforcer' : 'Fragile');
 
+/** Le chiffre rejoint sa valeur en même temps que l'arc. */
+function useCount(to: number) {
+  const [n, setN] = useState(to), from = useRef(0);
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setN(to); return; }
+    const a = from.current, t0 = performance.now(); let id = 0;
+    const tick = (t: number) => { const k = Math.min(1, Math.max(0, (t - t0) / 900)); setN(from.current = Math.round(a + (to - a) * (1 - (1 - k) ** 3))); if (k < 1) id = requestAnimationFrame(tick); };
+    id = requestAnimationFrame(tick); return () => cancelAnimationFrame(id);
+  }, [to]);
+  return n;
+}
+
 export function ScoreDial({ score }: { score: number | null }) {
   const R = 84, C = 2 * Math.PI * R, arc = 0.75;
-  const v = (score ?? 0) / 100;
+  const v = (score ?? 0) / 100, shown = useCount(score ?? 0);
   return (
     <div className="dial" role="img" aria-label={score === null ? 'Score indisponible' : `Score de sécurité ${score} sur 100, ${scoreWord(score)}`}>
       <svg viewBox="0 0 200 200">
@@ -16,7 +29,7 @@ export function ScoreDial({ score }: { score: number | null }) {
           {score !== null && score > 0 && <circle className="dial-v" cx="100" cy="100" r={R} stroke="var(--accent)" strokeDasharray={`${C * arc * v} ${C}`} />}
         </g>
       </svg>
-      <div><strong>{score ?? '–'}</strong><span>{score === null ? 'Aucun compte' : scoreWord(score)}</span></div>
+      <div><strong>{score === null ? '–' : shown}</strong><span>{score === null ? 'Aucun compte' : scoreWord(score)}</span></div>
     </div>
   );
 }

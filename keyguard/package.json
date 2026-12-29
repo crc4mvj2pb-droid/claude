@@ -12,7 +12,8 @@
     "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
     "build:extension": "vite build --mode extension",
     "server": "node server/keyguard-server.mjs",
-    "e2e": "node e2e/app.mjs && node e2e/sync.mjs && node e2e/breach.mjs && node e2e/offline.mjs && node e2e/a11y.mjs",
+    "e2e": "node e2e/app.mjs && node e2e/sync.mjs && node e2e/breach.mjs && node e2e/offline.mjs && node e2e/a11y.mjs && node e2e/landing.mjs",
+    "capture": "node scripts/capture.mjs",
     "e2e:extension": "node e2e/extension.mjs"
   },
   "dependencies": {
@@ -25,12 +26,14 @@
     "lucide-react": "^1.96.0",
     "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.186.0",
     "@vitejs/plugin-react": "^6.4.0",
     "axe-core": "^4.14.1",
     "typescript": "^5.9.3",

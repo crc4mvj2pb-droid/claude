@@ -38,6 +38,7 @@ Au premier lancement : **Explorer la démo** (13 comptes fictifs, en mémoire) o
 | Historique antérieur au lancement de la démo | Données d'exemple, étiquetées |
 | Codes 2FA des comptes (TOTP) | Réel, vérifié avec les valeurs de la RFC 6238 ; Steam et codes à compteur refusés |
 | Application installable, utilisable hors ligne | Réelle, testée dans Chromium serveur arrêté ; pas encore essayée sur un vrai téléphone |
+| Page d'accueil en 3D | Captures de la vraie démo (`npm run capture`), comptes fictifs ; le banc d'essai est une version simplifiée de la rotation |
 | Accessibilité | Règles automatiques WCAG 2.2 AA sur tous les écrans, sombre et clair ; pas encore d'essai par des personnes concernées |
 | Applications natives (Windows, macOS, iOS, Android) | Absentes, architecture prévue |
 

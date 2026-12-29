@@ -22,7 +22,7 @@ export async function startServer(port, data, key, env = {}) {
   return () => c.kill();
 }
 export async function createVault(p, pw) {
-  await p.getByRole('button', { name: 'Créer mon coffre' }).click();
+  await p.getByRole('button', { name: 'Créer mon coffre' }).first().click();
   await p.getByLabel('Mot de passe maître', { exact: true }).fill(pw);
   await p.getByLabel('Saisissez-le à nouveau').fill(pw);
   await p.getByRole('button', { name: 'Créer le coffre' }).click();
