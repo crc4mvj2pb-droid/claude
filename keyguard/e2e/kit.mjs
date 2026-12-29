@@ -16,7 +16,8 @@ export async function step(name, fn, page) {
   catch (e) { failed++; console.log('FAIL', name, '\n    ', e.message.split('\n').slice(0, 6).join('\n     ')); if (page && shots) await page.screenshot({ path: `${shots}/fail-${failed}.png` }).catch(() => {}); }
 }
 export const finish = () => { process.exitCode = failed ? 1 : 0; };
-export const shot = (p, n) => (shots ? p.screenshot({ path: `${shots}/${n}.png` }) : undefined);
+/** `caret: 'initial'` : sinon Playwright ajoute un style à la page, que la CSP refuse dans WebKit. */
+export const shot = (p, n) => (shots ? p.screenshot({ path: `${shots}/${n}.png`, caret: 'initial' }) : undefined);
 export const go = (p, page) => p.evaluate(x => { location.hash = x; }, page);
 
 /**
