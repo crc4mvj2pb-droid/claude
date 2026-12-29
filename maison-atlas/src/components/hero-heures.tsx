@@ -36,7 +36,7 @@ export function HeroHeures({ heures, slogan, cta }: { heures: Heure[]; slogan: s
   };
 
   return (
-    <section ref={root} onPointerMove={move} aria-label="Accueil" className={`relative h-[100svh] min-h-[36rem] overflow-hidden bg-[#d9d1c3] transition-colors duration-1000 ${dark ? "text-ivory" : "text-ink"}`}>
+    <section ref={root} onPointerMove={move} aria-label="Accueil" className={`relative h-[100svh] min-h-[36rem] overflow-hidden transition-colors duration-1000 ${dark ? "bg-[#2a2318] text-ivory" : "bg-[#d9d1c3] text-ink"}`}>
       {/* Mobile : le flacon entier, posé dans un prolongement flou de sa propre lumière */}
       {list.map((h, k) => (k === start || ready) && (
         <div key={h.slug} aria-hidden={k !== i} className={`absolute inset-0 transition-opacity duration-[1400ms] ease-atlas ${k === i ? "opacity-100" : "opacity-0"}`}>
