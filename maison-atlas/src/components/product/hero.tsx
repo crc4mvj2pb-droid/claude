@@ -62,7 +62,7 @@ export function ProductHero(p: P) {
       </>)}
       {p.w.scene === "salon" && (<>
         <div className="absolute inset-x-[7vw] top-[5.5rem] bottom-[33svh] wide:inset-x-auto wide:left-1/2 wide:bottom-0 wide:w-[min(46vw,78svh)] wide:-translate-x-1/2">{photo("", "tall:bg-[linear-gradient(#1c1813b3,#1c181300_38%)] wide:bg-[linear-gradient(to_top,#efe6d5e6,#efe6d500_42%)]")}</div>
-        {title("top-[7rem] left-[calc(7vw+1rem)] z-10 text-[clamp(3.6rem,8vw,8.5rem)] tall:text-ivory wide:top-auto wide:bottom-14 wide:left-[4.5vw]")}
+        {title("top-[7rem] left-[calc(7vw+1rem)] z-10 text-[clamp(3.6rem,6.4vw,8rem)] tall:text-ivory wide:top-auto wide:bottom-14 wide:left-[4.5vw]")}
         {bottle("bottom-[30svh] left-1/2 w-[min(76vw,48svh)] -translate-x-1/2 wide:bottom-[6svh] wide:w-[min(38vw,58svh)]")}
         {info("inset-x-[7vw] bottom-7 wide:inset-x-auto wide:right-[4.5vw] wide:bottom-14 wide:w-[22vw]")}
       </>)}
@@ -91,7 +91,7 @@ export function ProductHero(p: P) {
       {p.w.scene === "verticale" && (<>
         <div className="absolute inset-x-0 top-[4.75rem] bottom-[31svh] -z-20 wide:right-[25vw] wide:bottom-0 [&_.reveal[data-on=true]]:[--p:.62]">{photo("", "linear-gradient(20deg,#0e0d0ce6 8%,#0e0d0c66 45%,transparent 65%)")}</div>
         {title("bottom-[33svh] left-[5vw] z-10 max-w-min text-[clamp(4.4rem,14vw,15rem)] leading-[0.78] tracking-[-0.02em] text-paper wide:bottom-10 wide:left-[4.5vw]")}
-        {bottle("right-[2vw] bottom-[37svh] w-[min(66vw,42svh)] wide:right-[13vw] wide:bottom-[6svh] wide:w-[min(38vw,58svh)]")}
+        {bottle("right-[2vw] bottom-[47svh] w-[min(66vw,42svh)] wide:right-[13vw] wide:bottom-[6svh] wide:w-[min(38vw,58svh)]")}
         {info("wrap inset-x-0 bottom-7 wide:right-[2vw] wide:left-auto wide:top-[7rem] wide:bottom-auto wide:w-[20vw] wide:p-0")}
       </>)}
       <div className="absolute top-[5.5rem] right-[4.5vw] z-10 hidden text-right text-base wide:block">{["verticale", "vide", "salon"].includes(p.w.scene) ? null : p.clock}</div>
