@@ -37,7 +37,7 @@ for (const w of [390, 720]) await step('largeur ' + w, async () => {
   await p.setViewportSize({ width: w, height: 844 });
   for (const h of ['dashboard', 'vault', 'rotation', 'generator', 'security', 'preferences']) {
     await go(p, h); await p.waitForTimeout(350);
-    const o = await p.evaluate(() => { const m = document.querySelector('main'); const W = innerWidth; return { over: m.scrollWidth - m.clientWidth, bad: [...m.querySelectorAll('*')].filter(e => e.getBoundingClientRect().right > W + 1 && !e.closest('.chips')).slice(0, 3).map(e => e.className || e.tagName) }; });
+    const o = await p.evaluate(() => { const m = document.querySelector('main'); const W = innerWidth; return { over: m.scrollWidth - m.clientWidth, bad: [...m.querySelectorAll('*')].filter(e => e.getBoundingClientRect().right > W + 1 && !e.closest('.chips, .tryout ol')).slice(0, 3).map(e => e.className || e.tagName) }; });
     if (o.over > 0 || o.bad.length) throw new Error(`débordement ${w} ${h} ${JSON.stringify(o)}`); await shot(p, `m${w}-${h}`);
   } });
 await p.setViewportSize({ width: 1360, height: 860 });

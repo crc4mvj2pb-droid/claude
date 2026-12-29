@@ -152,13 +152,13 @@ kbd { font: 500 12px Geist, system-ui, sans-serif; padding: 2px 6px; border: 1px
 .btn.on-color { background: #fff; border-color: #fff; color: #0b0c0f; } .btn.on-color:hover:not(:disabled) { background: #e9ecf2; }
 
 /* Échange des deux mots de passe */
-.swap { display: grid; grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr); align-items: center; gap: 10px; }
-.swap-key { display: grid; justify-items: center; gap: 2px; padding: 16px 8px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--raised); text-align: center; transition: border-color .4s, background .4s; }
+.swap { display: grid; grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr); align-items: stretch; gap: 10px; }
+.swap-key { display: grid; align-content: start; justify-items: center; gap: 2px; padding: 16px 8px; border: 1px solid var(--line-strong); border-radius: 14px; background: var(--raised); text-align: center; transition: border-color .4s, background .4s; }
 .swap-key svg { margin-bottom: 6px; transition: transform .5s cubic-bezier(.3, .8, .3, 1), color .4s; }
 .swap-key.ok { border-color: var(--good); } .swap-key.ok :is(svg, small) { color: var(--good); } .swap-key.ok svg { transform: rotate(-45deg); }
 .swap-key.doubt { border-color: var(--warn); } .swap-key.doubt :is(svg, small) { color: var(--warn); }
 .swap-key.off { border-style: dashed; background: none; } .swap-key.off svg { color: var(--muted); }
-.swap-link { position: relative; display: grid; place-items: center; color: var(--muted); height: 24px; } .swap-link i { position: absolute; inset: 11px 0; border-radius: 2px; background: var(--line); opacity: 0; }
+.swap-link { position: relative; display: grid; place-items: center; color: var(--muted); height: 24px; align-self: center; } .swap-link i { position: absolute; inset: 11px 0; border-radius: 2px; background: var(--line); opacity: 0; }
 .swap-link.on { color: var(--link); } .swap-link.on svg { animation: travel 1s ease-in-out infinite; } @keyframes travel { from { transform: translateX(-26px); opacity: 0; } 50% { opacity: 1; } to { transform: translateX(26px); opacity: 0; } }
 
 /* Vue d'ensemble */
@@ -565,7 +565,7 @@ textarea.code { font-size: 13px !important; line-height: 1.5; overflow-wrap: any
   .ops details > .stack { padding-left: 0; } .ops summary { flex-wrap: wrap; padding-block: 8px; } .ops summary .status { margin-left: auto; }
   .rows .status { max-width: 104px; white-space: normal; line-height: 1.25; }
   .recovery { grid-template-columns: repeat(2, auto); }
-  .pal-keys { display: none; } .tryout { padding: 18px 16px 18px; } .tryout header { flex-wrap: wrap; } .tryout header > .btn { order: 3; width: 100%; }
+  .pal-keys { display: none; } .tryout { padding: 18px 16px 18px; } .tryout { gap: 14px; } .tryout header { flex-wrap: wrap; } .tryout ol { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: -16px; padding: 3px 16px; scroll-padding: 16px; } .tryout li { flex: 0 0 80%; scroll-snap-align: start; } .swap { grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr); } .tryout header > .btn { order: 3; width: 100%; }
   .demo svg, .wide-only { display: none; } .topbar .brand { flex: none; } .page-head { flex-wrap: wrap; gap: 12px; } .gen-out output { word-break: break-all; } .demo { font-size: 12px; line-height: 1.3; }
   .modal-in { padding: 16px 16px 18px; } .modal footer .btn { flex: 1 1 auto; }
 }

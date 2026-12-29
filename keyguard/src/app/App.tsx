@@ -63,7 +63,7 @@ function Shell() {
       <div className="content">
         <div className="topbar">
           <span className="brand small"><Logo size={24} /></span>
-          {s.demo ? <p className="demo"><FlaskConical size={15} /><span>Démo : comptes et services fictifs, effacés à la fermeture.</span> <button type="button" onClick={() => void s.leaveDemo()}>Quitter<span className="wide-only"> la démo</span></button></p> : <span />}
+          {s.demo ? <p className="demo"><FlaskConical size={15} /><span>Démo : comptes <span className="wide-only">et services </span>fictifs<span className="wide-only">, effacés à la fermeture</span>.</span> <button type="button" onClick={() => void s.leaveDemo()}>Quitter<span className="wide-only"> la démo</span></button></p> : <span />}
           <div className="row tools"><button type="button" className="quick" onClick={s.openPalette}><Search size={16} /><span>Rechercher</span><kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd></button><Bells /><IconButton label="Verrouiller" className="only-mobile" onClick={() => void s.lock('user')}><Lock size={17} /></IconButton></div>
         </div>
         <main ref={main} key={page}>
