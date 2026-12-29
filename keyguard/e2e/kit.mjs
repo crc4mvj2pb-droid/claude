@@ -19,6 +19,18 @@ export const finish = () => { process.exitCode = failed ? 1 : 0; };
 export const shot = (p, n) => (shots ? p.screenshot({ path: `${shots}/${n}.png` }) : undefined);
 export const go = (p, page) => p.evaluate(x => { location.hash = x; }, page);
 
+/**
+ * Ouvre une page. Quand plusieurs pages s'ouvrent à la fois, Playwright rate parfois la fin de navigation de Firefox alors
+ * que tout est chargé. On interroge alors la page elle-même : si elle n'est pas complète, l'échec reste un échec.
+ */
+export async function visit(p, url) {
+  try { await p.goto(url, { timeout: 10000 }); } catch (e) {
+    const done = await Promise.race([p.evaluate(u => location.href === u && document.readyState === 'complete', url), new Promise(ok => setTimeout(ok, 3000))]).catch(() => false);
+    if (!done) throw e;
+    console.log('      navigation non signalée par Playwright, page complète');
+  }
+}
+
 export async function startServer(port, data, key, env = {}) {
   const c = spawn(process.execPath, [`${root}/server/keyguard-server.mjs`], { env: { ...process.env, ...env, PORT: String(port), KEYGUARD_DATA: data, KEYGUARD_REGISTRATION_KEY: key }, stdio: ['ignore', 'pipe', 'inherit'] });
   await new Promise(ok => c.stdout.once('data', ok));

@@ -2,14 +2,14 @@
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { addAccount, createVault, devices, engine, finish, launcher, master, shot, shownPassword, startServer, step, unlock } from './kit.mjs';
+import { addAccount, createVault, devices, engine, finish, launcher, master, shot, shownPassword, startServer, step, unlock, visit } from './kit.mjs';
 
 const url = 'http://localhost:8795/', stop = await startServer(8795, await mkdtemp(join(tmpdir(), 'kg-nav-')), 'cle-de-test-locale');
 const b = await launcher.launch(engine === 'chromium' ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {});
 const phone = engine === 'firefox' ? { viewport: { width: 390, height: 664 }, hasTouch: true } : devices['iPhone 13'];
 const wide = engine === 'firefox' ? { viewport: { width: 750, height: 342 }, hasTouch: true } : devices['iPhone 13 landscape'];
 const errors = [];
-const open = async o => { const c = await b.newContext(o); c.setDefaultTimeout(30000); const p = await c.newPage(); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/WebGL/i.test(m.text())) errors.push(m.text()); }); await p.goto(url); await p.locator('canvas[data-ready], .hero.flat').first().waitFor(); return p; };
+const open = async o => { const c = await b.newContext(o); c.setDefaultTimeout(30000); const p = await c.newPage(); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/WebGL/i.test(m.text())) errors.push(m.text()); }); await visit(p, url); await p.locator('canvas[data-ready], .hero.flat').first().waitFor(); return p; };
 const fits = p => p.evaluate(() => {
   const out = [...document.querySelectorAll('.hero h1, .hero-say > p, .hero-say .btn, .hero-try code, .hero-try button')].map(e => [e, e.getBoundingClientRect()]).filter(([, r]) => r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1).map(([e]) => e.textContent.slice(0, 30));
   if (document.documentElement.scrollWidth > innerWidth) out.push(`page large de ${document.documentElement.scrollWidth}`);

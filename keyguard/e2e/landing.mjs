@@ -2,7 +2,7 @@
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chromium, engine, launcher, startServer } from './kit.mjs';
+import { chromium, engine, launcher, startServer, visit } from './kit.mjs';
 
 const url = 'http://localhost:8794/', stop = await startServer(8794, await mkdtemp(join(tmpdir(), 'kg-land-')), 'cle-de-test-locale');
 let failed = 0;
@@ -12,7 +12,7 @@ const eq = (a, b, m) => { if (a !== b) throw new Error(`${m} : ${a} au lieu de $
 const gl = await launcher.launch(engine === 'chromium' ? { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {});
 const ready = p => p.locator(engine === 'firefox' ? 'canvas[data-ready], .hero.flat' : 'canvas[data-ready]').first().waitFor();
 const errors = [];
-const open = async (b, o = {}) => { const p = await b.newPage({ viewport: { width: 1280, height: 800 }, ...o }); p.setDefaultTimeout(20000); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/WebGL/.test(m.text())) errors.push(m.text()); }); await p.goto(url); return p; };
+const open = async (b, o = {}) => { const p = await b.newPage({ viewport: { width: 1280, height: 800 }, ...o }); p.setDefaultTimeout(20000); p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/WebGL/.test(m.text())) errors.push(m.text()); }); await visit(p, url); return p; };
 const scroll = async (p, v) => { await p.evaluate(y => scrollTo(0, y * innerHeight), v); await p.waitForTimeout(700); };
 
 await Promise.all([
