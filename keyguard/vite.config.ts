@@ -30,7 +30,7 @@ const manifest = (): Plugin => ({
       action: { default_popup: 'popup.html', default_title: 'KEYGUARD' }, icons: { 16: 'icon-16.png', 32: 'icon-32.png', 48: 'icon-48.png', 128: 'icon-128.png' },
       permissions: ['activeTab', 'scripting'], optional_host_permissions: ['https://*/*', 'http://localhost/*', 'http://127.0.0.1/*'],
       ...(granted && { host_permissions: granted }),
-      content_security_policy: { extension_pages: "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" },
+      content_security_policy: { extension_pages: "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types keyguard" },
     }, null, 2) });
     this.emitFile({ type: 'asset', fileName: 'licences.txt', source: licences() });
     for (const n of [16, 32, 48, 128]) this.emitFile({ type: 'asset', fileName: `icon-${n}.png`, source: readFileSync(new URL(`src/extension/icon-${n}.png`, import.meta.url)) });

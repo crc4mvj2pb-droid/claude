@@ -16,7 +16,8 @@ function ready() {
   if (api) return api;
   const { pool } = getDatabase();
   pool.on('error', () => undefined); // la base s'endort : la connexion inactive tombe, le pool en ouvre une autre
-  return api = createApi({ store: pgStore(pool), registrationKey, hibpKey: Netlify.env.get('KEYGUARD_HIBP_KEY') });
+  return api = createApi({ store: pgStore(pool), registrationKey, maxVault: 5_500_000, // la réponse la plus longue doit tenir dans la même limite
+     hibpKey: Netlify.env.get('KEYGUARD_HIBP_KEY') });
 }
 
 export default async (req, context) => {
@@ -37,6 +38,7 @@ export default async (req, context) => {
 
 export const config = {
   path: ['/api/v1/vaults/:id', '/api/v1/vaults/:id/:action'],
+  method: ['GET', 'POST', 'DELETE'],
   // Un appareil interroge le serveur une fois par minute : cela laisse de la marge, pas de quoi épuiser le compte.
   rateLimit: { action: 'rate_limit', aggregateBy: ['ip', 'domain'], windowSize: 60, windowLimit: 100 },
 };

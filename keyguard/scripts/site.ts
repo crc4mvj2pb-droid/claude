@@ -38,7 +38,7 @@ const privacy = (c: SiteConfig) => page('Confidentialité', `<p>KEYGUARD est con
 <ul><li>Votre coffre : comptes, mots de passe, historique et réglages. Il est chiffré avant d’être enregistré dans votre navigateur.</li><li>Votre mot de passe maître et votre code de récupération ne sont ni enregistrés ni envoyés. Personne ne peut les retrouver à votre place.</li><li>Quelques préférences non sensibles, comme le thème, en clair.</li></ul>
 <p>Il n’y a ni compte à créer, ni cookie, ni mesure d’audience, ni publicité.</p>
 <h2>Ce qui sort, et quand</h2>
-<ul><li><b>Ouvrir le site.</b> L’hébergeur${c.host.name ? ` (${esc(c.host.name)})` : ''} reçoit, comme pour tout site, votre adresse IP, l’heure et le type de navigateur.</li>
+<ul><li><b>Ouvrir le site.</b> L’hébergeur${c.host.name ? ` (${esc(c.host.name)})` : ''} reçoit, comme pour tout site, votre adresse IP, l’heure et le type de navigateur. Il les utilise pour faire fonctionner et protéger le service, selon ses propres durées de conservation, et peut les traiter hors de l’Union européenne.</li>
 <li><b>Analyser les fuites</b>, quand vous le demandez ou si vous activez l’analyse automatique. Le service <a href="https://haveibeenpwned.com/Privacy">Have I Been Pwned</a> reçoit les cinq premiers caractères de l’empreinte SHA-1 de chaque mot de passe. Ils ne permettent pas de le retrouver. Le mot de passe ne part jamais. KEYGUARD y télécharge aussi la liste publique des sites touchés. Ce service voit alors votre adresse IP.</li>
 <li><b>Vérifier vos adresses e-mail</b>, seulement si vous l’acceptez et si une clé Have I Been Pwned est configurée. Selon l’abonnement, un fragment d’empreinte ou l’adresse complète part vers ce service.</li>
 <li><b>Synchroniser</b>, seulement si vous l’activez, avec la clé donnée par le propriétaire du serveur. Il reçoit des données chiffrées qu’il ne peut pas lire, leur taille et leurs dates.</li>
@@ -90,7 +90,7 @@ const onlyOurScripts = (h: Record<string, string>, url: string) => {
   const k = 'Content-Security-Policy', from = "script-src 'self'";
   if (!url || !h[k]) return h;
   if (!h[k].includes(from)) throw new Error('script-src introuvable');
-  return { ...h, [k]: h[k].replace(from, `script-src ${url}/assets/`) };
+  return { ...h, [k]: h[k].replace(from, `script-src ${url}/assets/`).replace("worker-src 'self'", `worker-src ${url}/sw.js`) };
 };
 
 export function siteFiles(c: SiteConfig, headers: Record<string, string>): Record<string, string> {

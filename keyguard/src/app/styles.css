@@ -575,3 +575,6 @@ textarea.code { font-size: 13px !important; line-height: 1.5; overflow-wrap: any
 }
 @media (max-width: 350px) { .topbar .brand { display: none; } .land-top .brand b { font-size: 14px; } }
 @media (prefers-reduced-motion: reduce) { .hero { height: auto; }  *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } .spin { animation-duration: 2s !important; } }
+.boot { font: 16px system-ui; padding: 24px; }
+html.ext, .ext body, .ext #root { height: auto; min-height: 0; }
+.ext #root { min-width: 340px; }

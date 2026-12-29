@@ -41,6 +41,7 @@ export function httpTransport(cfg: SyncConfig, vaultId: string, fetcher: typeof 
       });
     } catch { throw new KeyguardError('sync_unreachable'); }
     if (res.status === 401 || res.status === 403) throw new KeyguardError('sync_refused');
+    if (res.status === 413) throw new KeyguardError('sync_too_big');
     if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) throw new KeyguardError('sync_unreachable');
     return await res.json() as T;
   };

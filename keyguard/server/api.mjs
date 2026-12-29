@@ -20,7 +20,9 @@ const validHeader = (h, id) => h && h.value?.vaultId === id && str(h.sealed?.iv)
 const validKey = k => str(k, 200) && COLLECTIONS.has(k.split('/')[0]) && /^[a-z]+\/[A-Za-z0-9-]+$/.test(k);
 const validRecord = (r, key) => r === null || (r && r.key === key && `${r.collection}/${r.id}` === key && Number.isInteger(r.rev) && Number.isFinite(r.updatedAt) && str(r.iv, 64) && str(r.ct, 5_000_000));
 
-export function createApi({ store, registrationKey, hibpKey, hibpApi = 'https://haveibeenpwned.com/api/v3' }) {
+export function createApi({ store, registrationKey, hibpKey, hibpApi = 'https://haveibeenpwned.com/api/v3', maxVault = 100 * 1024 * 1024 }) {
+  /** Refuse plutôt que de garder un coffre qu'on ne pourrait plus renvoyer. */
+  const fits = v => { if (JSON.stringify(v).length > maxVault) throw new Http(413); return v; };
   /** Relais vers Have I Been Pwned, réservé aux appareils d'un coffre enregistré. Rien n'est conservé ni journalisé. */
   async function breach(req) {
     const token = /^Bearer (.{20,200})$/.exec(req.auth ?? '')?.[1];
@@ -60,7 +62,7 @@ export function createApi({ store, registrationKey, hibpKey, hibpApi = 'https://
       if (req.method === 'POST' && action === '') {
         if (v) throw new Http(409);
         if (!validHeader(input.header, id)) throw new Http(400);
-        await box.save({ token: sha(token).toString('hex'), seq: 1, header: { seq: 1, value: input.header }, records: {} });
+        await box.save(fits({ token: sha(token).toString('hex'), seq: 1, header: { seq: 1, value: input.header }, records: {} }));
         return { seq: 1 };
       }
       // Même réponse pour un coffre absent ou un mauvais jeton.
@@ -76,7 +78,7 @@ export function createApi({ store, registrationKey, hibpKey, hibpApi = 'https://
         const w = { ...v, token: sha(next).toString('hex'), header: { seq: ++v.seq, value: header }, records: kept };
         for (const r of records) kept[r.key] = { seq: ++v.seq, record: r };
         w.seq = v.seq;
-        await box.save(w);
+        await box.save(fits(w));
         return { ok: true };
       }
       if (action !== 'changes') throw new Http(404);
@@ -97,7 +99,7 @@ export function createApi({ store, registrationKey, hibpKey, hibpApi = 'https://
         v.records[key] = { seq: ++v.seq, record };
         out.accepted.push({ key, seq: v.seq });
       }
-      await box.save(v);
+      await box.save(fits(v));
       return out;
     });
   }

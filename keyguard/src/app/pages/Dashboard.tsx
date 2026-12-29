@@ -1,5 +1,6 @@
 import { ArrowRight, Plus, ShieldCheck } from 'lucide-react';
 import { ISSUES, plural, relative, dateTime } from '../messages';
+import { mayForget } from '../../platform/web/install';
 import { nav } from '../nav';
 import { useOpen, useSession } from '../session';
 import { Horizon, ScoreDial, StrengthBar } from '../ui/charts';
@@ -12,7 +13,7 @@ function BackupReminder() {
   const s = useSession(), { vault } = useOpen();
   const last = vault.list('events').reduce((m, e) => (e.type === 'backup_exported' ? Math.max(m, e.at) : m), 0);
   if (s.demo || s.backupLater || vault.settings.sync || Date.now() - last < MONTH) return null;
-  return <section className="reminder"><div><h2>{last ? 'Votre sauvegarde a plus d’un mois' : 'Gardez une copie de votre coffre'}</h2><p>Il n’existe que dans ce navigateur : effacer ses données le supprimerait. La sauvegarde est chiffrée.</p></div>
+  return <section className="reminder"><div><h2>{last ? 'Votre sauvegarde a plus d’un mois' : 'Gardez une copie de votre coffre'}</h2><p>Il n’existe que dans ce navigateur : effacer ses données le supprimerait. {mayForget() && 'Safari peut aussi l’effacer après sept jours sans visite : ajoutez KEYGUARD à l’écran d’accueil ou au Dock avant de créer votre coffre. '}La sauvegarde est chiffrée.</p></div>
     <div className="row"><Button kind="ghost" onClick={s.remindLater}>Plus tard</Button><Button onClick={() => nav.go('preferences')}>Sauvegarder<ArrowRight size={16} /></Button></div></section>;
 }
 

@@ -3,6 +3,8 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+// @ts-expect-error module JavaScript sans types
+import { createApi } from '../server/api.mjs';
 import { generatePassword, PRESETS } from '../src/core/generator';
 import { ConnectorRegistry } from '../src/core/rotation/connector';
 import { RotationEngine } from '../src/core/rotation/engine';
@@ -78,6 +80,20 @@ describe('synchronisation', () => {
     await expect(httpTransport({ url: 'http://127.0.0.1:1', token: cfg.token }, vid).pull(0)).rejects.toMatchObject({ code: 'sync_unreachable' });
   });
 
+  it('coffre trop gros pour le serveur : refus clair, version précédente intacte', async () => {
+    const { all: [a], cfg } = await devices(1), id = a!.vault.header.vaultId, store = new Map<string, string>(), box = { load: async () => { const v = store.get(id); return v ? JSON.parse(v) as unknown : null; }, save: async (v: unknown) => { store.set(id, JSON.stringify(v)); }, remove: async () => { store.delete(id); } };
+    const api = createApi({ store: { load: box.load, exclusive: (_: string, f: (b: typeof box) => unknown) => f(box) }, registrationKey: KEY, maxVault: 20_000 }), call = (method: string, action: string, input?: unknown) => api({ method, id, action, auth: `Bearer ${cfg.token}`, key: KEY, since: '0', body: async () => input });
+    await call('POST', '', { header: await remoteHeader(a!.vault) }); const before = store.get(id);
+    await expect(call('POST', 'changes', { changes: [{ key: 'accounts/a', baseSeq: 0, record: { key: 'accounts/a', collection: 'accounts', id: 'a', rev: 1, updatedAt: 1, iv: 'x', ct: 'x'.repeat(30_000) } }] })).rejects.toMatchObject({ status: 413 });
+    expect(store.get(id)).toBe(before);
+    await expect(httpTransport(cfg, id, async () => new Response('{}', { status: 413 })).pull(0)).rejects.toMatchObject({ code: 'sync_too_big' });
+  });
+  it('le journal reste borné et garde la dernière sauvegarde', async () => {
+    const { all: [a] } = await devices(1), v = a!.vault;
+    await v.mutate(tx => { tx.put('events', { id: 'save', at: 1, type: 'backup_exported' }); for (let i = 0; i < 1100; i++) tx.put('events', { id: `e${i}`, at: 1000 + i, type: 'unlock' }); });
+    await a!.service.trimJournal(); const ids = v.list('events').map(e => e.id);
+    expect(ids).toHaveLength(1001); expect(ids).toContain('save'); expect(ids).toContain('e1099'); expect(ids).not.toContain('e0');
+  });
   it('écritures simultanées : aucune perdue, un seul gagnant par élément', async () => {
     const { all: [a], cfg } = await devices(1);
     const vid = a!.vault.header.vaultId, t = httpTransport(cfg, vid), rec = (id: string, n: number) => ({ key: `accounts/${id}`, collection: 'accounts' as const, id, rev: n, updatedAt: n, iv: 'aa', ct: `c${n}` });

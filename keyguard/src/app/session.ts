@@ -41,6 +41,7 @@ export interface Open {
   vault: Vault; engine: RotationEngine; accounts: AccountService; registry: ConnectorRegistry; scheduler: Scheduler;
 }
 
+const TOTP_WAIT = 3 * 60_000;
 /** Un nouveau mot de passe est prêt et c'est à l'utilisateur de le poser sur le site. */
 const awaiting = (a: Account) => a.candidate !== null && a.rotation.state === 'requires_action' && a.rotation.reason === 'manual_change_required';
 
@@ -70,6 +71,7 @@ class Session {
   private real: StoragePort = new IndexedDbStorage();
   private demoState: { storage: MemoryStorage; hub: DemoServiceHub; password: string } | null = null;
   private pending: { vault: Vault; method: Method } | null = null;
+  private pendingSince = 0;
   private scanAbort: AbortController | null = null;
   private scanTriedAt = 0;
   private syncer: SyncEngine | null = null;
@@ -98,14 +100,20 @@ class Session {
     applyTheme((prefs.get('theme') as Settings['theme'] | null) ?? 'dark');
     this.deviceId = prefs.get('device') ?? uuid();
     prefs.set('device', this.deviceId);
-    for (const e of ['pointerdown', 'keydown', 'wheel']) addEventListener(e, () => { this.lastActivity = Date.now(); }, { passive: true });
+    /** true si le délai est dépassé. */
     const idle = () => {
-      const min = this.open?.vault.settings.autoLockMinutes ?? 0;
-      if (this.phase === 'open' && min > 0 && Date.now() - this.lastActivity > min * 60_000) void this.lock('auto');
+      const quiet = Date.now() - this.lastActivity, min = this.open?.vault.settings.autoLockMinutes ?? 0;
+      // En attente du code 2FA, le coffre est déjà déchiffré en mémoire : il ne doit pas y rester.
+      if (this.phase === 'totp' && Date.now() - this.pendingSince > TOTP_WAIT) { void this.cancelTotp(); return true; }
+      if (this.phase !== 'open' || min <= 0 || quiet <= min * 60_000) return false;
+      void this.lock('auto');
+      return true;
     };
+    // Au réveil d'un ordinateur, le premier geste arrive avant la minuterie : il verrouille au lieu de prolonger.
+    for (const e of ['pointerdown', 'keydown', 'wheel']) addEventListener(e, ev => { if (!idle()) { this.lastActivity = Date.now(); return; } ev.stopImmediatePropagation(); if (e !== 'wheel') ev.preventDefault(); }, { capture: true, passive: e === 'wheel' });
     setInterval(idle, 5000);
     document.addEventListener('visibilitychange', idle);
-    addEventListener('focus', () => this.queueSync(200));
+    addEventListener('focus', () => { if (!idle()) this.queueSync(200); });
     addEventListener('online', () => this.queueSync(200));
     setInterval(() => { this.queueSync(0); void this.autoScan(); }, 60_000);
     onAsk(m => {
@@ -178,6 +186,7 @@ class Session {
     // Le code de récupération remplace les deux facteurs : c'est l'issue de secours.
     if (vault.settings.totpSecret && m.type !== 'recovery') {
       this.pending = { vault, method: m.type };
+      this.pendingSince = Date.now();
       this.phase = 'totp';
       this.bump();
     } else await this.enter(vault, m.type);
@@ -241,6 +250,7 @@ class Session {
     this.bump();
     await engine.recoverInterrupted();
     await accounts.purgeExpired();
+    await accounts.trimJournal();
     await this.runSync();
     if (this.open?.engine === engine) { scheduler.start(); void this.autoScan(); }
   }

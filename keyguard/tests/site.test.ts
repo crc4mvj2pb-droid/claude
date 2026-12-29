@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { headTags, licences, siteFiles, type SiteConfig } from '../scripts/site';
 
@@ -23,6 +25,12 @@ describe('pages du site', () => {
   });
   it('particulier anonyme sans contact : l’hébergeur suffit', () => {
     const f = siteFiles({ ...full, publisher: { ...empty.publisher, anonymous: true } }, headers); expect(f['mentions-legales.html']).toContain('rester anonyme'); expect(f['mentions-legales.html']).toContain('2 rue Fictive'); expect(f['mentions-legales.html']).not.toContain('Contact');
+  });
+  it('le style des pages annexes correspond à l’empreinte autorisée, et aucun style libre n’est permis', () => {
+    const csp = (JSON.parse(readFileSync(new URL('../server/security-headers.json', import.meta.url), 'utf8')) as Record<string, string>)['Content-Security-Policy']!;
+    const css = /<style>([\s\S]*?)<\/style>/.exec(siteFiles(full, headers)['404.html']!)![1]!;
+    expect(csp).toContain(`'sha256-${createHash('sha256').update(css).digest('base64')}'`); expect(csp).not.toContain('unsafe-inline');
+    expect(siteFiles(full, { 'Content-Security-Policy': csp })._headers).toContain('worker-src https://coffre.example/sw.js');
   });
   it('un particulier anonyme n’est pas nommé', () => {
     const f = siteFiles({ ...full, publisher: { ...full.publisher, name: 'Nom Caché', anonymous: true } }, headers);

@@ -139,7 +139,7 @@ function Hero({ children }: { children: ReactNode }) {
     const out = 1 - clamp(depth.current / 0.24);
     front.current!.style.opacity = String(out); front.current!.inert = out < 0.1;
     word.current!.style.transform = `scale(${1 + depth.current * 1.6})`; word.current!.style.opacity = String(1 - clamp((depth.current - 0.15) / 0.3));
-    inside.current!.firstElementChild!.setAttribute('style', `transform: scale(${1.35 - 0.35 * ease(depth.current)})`);
+    (inside.current!.firstElementChild as HTMLElement).style.transform = `scale(${1.35 - 0.35 * ease(depth.current)})`;
     const bar = document.querySelector<HTMLElement>('.land-top')!, diving = depth.current > 0.12 && depth.current < 0.9 && !still();
     bar.toggleAttribute('data-over', e.getBoundingClientRect().bottom > 70 && depth.current < 0.9); bar.toggleAttribute('data-away', diving); bar.inert = diving;
   });

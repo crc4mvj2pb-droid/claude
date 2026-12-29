@@ -1,6 +1,7 @@
 import { Copy, Download, Fingerprint } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import type { UnlockMethod } from '../../core/crypto/keyring';
+import { mayForget } from '../../platform/web/install';
 import { levelOf, strengthOf } from '../../core/security/strength';
 import { canDownload, download } from '../../platform/web/browser';
 import { errorText } from '../messages';
@@ -64,6 +65,7 @@ function Create({ onBack }: { onBack: () => void }) {
       <Field label="Mot de passe maître" hint="12 caractères au minimum.">{id => <PasswordInput id={id} value={pw} onChange={e => setPw(e.target.value)} autoComplete="new-password" autoFocus />}</Field>
       <StrengthMeter password={pw} inputs={[name, 'keyguard']} />
       <Field label="Saisissez-le à nouveau" error={again && again !== pw ? 'Les deux saisies sont différentes.' : error}>{id => <PasswordInput id={id} value={again} onChange={e => setAgain(e.target.value)} autoComplete="new-password" />}</Field>
+      {mayForget() && <Note tone="warn">Safari peut effacer un site resté sept jours sans visite. Ajoutez d’abord KEYGUARD à l’écran d’accueil ou au Dock, puis créez le coffre depuis cette icône.</Note>}
       <Note>KEYGUARD ne connaît pas ce mot de passe et ne peut pas le réinitialiser. L’étape suivante vous donne un code de secours.</Note>
       <div className="row"><Button onClick={onBack}>Retour</Button><Button kind="primary" type="submit" busy={busy} disabled={!strong || again !== pw}>Créer le coffre</Button></div>
     </form>

@@ -19,6 +19,7 @@ export const newSecret = (value: string, now: number): Secret =>
 
 export const TRASH_DAYS = 30;
 export const MAX_FREQUENCY = 730;
+export const MAX_EVENTS = 1000, MAX_NOTIFICATIONS = 200;
 
 /** N'accepte que http(s) : un lien javascript: ou file: ne doit jamais devenir cliquable. */
 export function normalizeUrl(raw: string): string | null {
@@ -125,6 +126,14 @@ export class AccountService {
     for (const a of this.vault.list('accounts')) {
       if (a.deletedAt && a.deletedAt < limit && !isUnresolved(a)) await this.purge(a.id);
     }
+  }
+
+  /** Le journal ne grossit pas sans fin : il ralentirait l'ouverture et finirait par dépasser ce qu'un serveur accepte. */
+  async trimJournal() {
+    const old = <T extends { id: string }>(l: T[], at: (x: T) => number, keep: number) => l.sort((a, b) => at(b) - at(a)).slice(keep);
+    const events = this.vault.list('events'), backup = events.reduce<string | null>((m, e) => (e.type === 'backup_exported' && (!m || e.at > this.vault.get('events', m)!.at) ? e.id : m), null);
+    const drop = [...old(events, e => e.at, MAX_EVENTS).filter(e => e.id !== backup).map(e => ['events', e.id] as const), ...old(this.vault.list('notifications'), n => n.at, MAX_NOTIFICATIONS).map(n => ['notifications', n.id] as const)];
+    if (drop.length) await this.vault.mutate(tx => { for (const [c, id] of drop) tx.delete(c, id); });
   }
 
   clearHistory(id: string) {

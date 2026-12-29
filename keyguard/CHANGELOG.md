@@ -11,6 +11,12 @@
 - Paquets reproductibles de l'extension et du site, avec empreintes ; textes et images pour les boutiques.
 - Synchronisation possible sur Netlify, dans une base de données, réservée au détenteur de la clé d'enregistrement.
 - Les scripts ajoutés à la page par l'hébergeur sont bloqués.
+- Protection contre l'injection de code renforcée : Trusted Types, aucun style libre, page isolée des autres sites. Attaques rejouées à chaque modification (`e2e/security.mjs`).
+- Au réveil d'un ordinateur, le premier geste verrouille un coffre resté ouvert trop longtemps.
+- L'écran du code 2FA se ferme au bout de trois minutes et oublie la clé.
+- Journal limité à 1 000 événements et 200 notifications ; un coffre trop gros pour le serveur est refusé clairement.
+- Avertissement propre à Safari, qui peut effacer un site resté sept jours sans visite.
+- `npm run verify:live` compare le site en ligne au code source.
 - Test permanent : un coffre créé avec la 0.6 s'ouvre toujours.
 
 ## 0.6.0

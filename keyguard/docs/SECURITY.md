@@ -16,6 +16,9 @@ Version 1.0, **non auditée** par un tiers.
 - **Hors ligne** : seuls les fichiers de l'application sont mis en cache, jamais une réponse du serveur. La page vient du réseau dès qu'il répond, pour ne pas retarder une correction.
 - **Remplissage** : au clic, hôte exact, adresse revérifiée dans la page au moment de remplir. Ni sous-domaine, ni domaine ressemblant.
 - **Adresses e-mail** : vérifiées seulement après accord. Si l'abonnement HIBP le permet, 6 caractères de SHA-1 partent ; sinon l'adresse complète. Clé d'API chiffrée dans le coffre (extension) ou gardée par le serveur (web), jamais envoyée au navigateur.
+- **Injection de code** : la CSP n'accepte ni script ni style en ligne, et Trusted Types interdit de transformer un texte en code. La page est isolée des autres sites (COOP, COEP, CORP) et refuse d'être affichée dans un cadre. `e2e/security.mjs` rejoue ces attaques.
+- **Verrouillage** : contrôlé avant de prendre en compte un geste, donc une veille ne le contourne pas. En attente du code 2FA, le coffre est refermé après trois minutes.
+- **Version en ligne** : `npm run verify:live` compare chaque fichier servi à celui construit depuis le code source.
 - **Aucun secret dans le code** : ceux de la démo sont tirés au lancement.
 
 ## Limites à connaître
@@ -38,6 +41,7 @@ Version 1.0, **non auditée** par un tiers.
 - **Retour en arrière** : remplacer toute la base par une ancienne copie n'est pas détecté.
 - **Changer le mot de passe maître** ne change pas la clé de coffre : une ancienne sauvegarde s'ouvre toujours avec l'ancien. *Exclure un appareil* la change.
 - **Presse-papiers** : effacement au mieux, un historique système peut garder la valeur.
+- **Safari et iPhone** : un site resté sept jours sans visite peut perdre ses données, coffre compris. L'application ajoutée à l'écran d'accueil n'est pas concernée.
 - **Navigateur** : effacer les données du site détruit le coffre. KEYGUARD demande au navigateur de protéger ce stockage ; il peut refuser (*Paramètres → Protection du stockage*). Exportez une sauvegarde.
 - **Appareils** : la liste est informative ; « Retirer de la liste » ne révoque rien, « Exclure » si.
 - **Confirmation humaine** : en mode guidé, KEYGUARD croit l'utilisateur, et l'affiche comme tel.

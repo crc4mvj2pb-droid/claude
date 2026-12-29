@@ -12,10 +12,11 @@
     "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
     "build:extension": "vite build --mode extension",
     "server": "node server/keyguard-server.mjs",
-    "e2e": "node e2e/app.mjs && node e2e/sync.mjs && node e2e/breach.mjs && node e2e/offline.mjs && node e2e/a11y.mjs && node e2e/landing.mjs",
+    "e2e": "node e2e/security.mjs && node e2e/app.mjs && node e2e/sync.mjs && node e2e/breach.mjs && node e2e/offline.mjs && node e2e/a11y.mjs && node e2e/landing.mjs",
     "e2e:browsers": "node e2e/browsers.mjs",
     "images": "node scripts/images.mjs",
     "package": "node scripts/package.mjs",
+    "verify:live": "node scripts/verify-live.mjs",
     "release:check": "node scripts/release-check.mjs",
     "capture": "node scripts/capture.mjs",
     "e2e:extension": "node e2e/extension.mjs"
