@@ -5,3 +5,6 @@
   publish = ".next"
 [build.environment]
   NODE_VERSION = "22"
+# Adaptateur Next.js de Netlify (version tenue à jour par Netlify). Déclaré ici car il n'est pas détecté lors d'un envoi direct des fichiers.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
