@@ -5,7 +5,7 @@ import { useMotionValueEvent, type MotionValue } from "motion/react";
 
 /** Angles réellement rendus (studio/turntable.py) : 2° autour de la face avant, 9° ailleurs. */
 export const ANGLES = [...Array.from({ length: 10 }, (_, i) => i * 2), ...Array.from({ length: 35 }, (_, i) => 27 + i * 9), ...Array.from({ length: 9 }, (_, i) => 342 + i * 2)];
-const W = 560, H = 880;
+const W = 720, H = 600;
 const SETS = { s: { w: W / 2, h: H / 2, per: 54, cols: 9 }, l: { w: W, h: H, per: 9, cols: 3 } } as const;
 type Set = keyof typeof SETS;
 
@@ -65,7 +65,7 @@ export function Turntable({ slug, angle, set = "s", load = false, alt, priority,
   }, [load, slug, set]);
 
   return (
-    <div className={`relative aspect-[560/880] ${className}`}>
+    <div className={`relative aspect-[6/5] ${className}`}>
       <div ref={still} className="absolute inset-0"><Image src={`/flacons/${slug}.webp`} alt={alt} fill sizes={sizes} quality={82} priority={priority} draggable={false} /></div>
       <canvas ref={canvas} aria-hidden className="absolute inset-0 h-full w-full opacity-0" />
     </div>

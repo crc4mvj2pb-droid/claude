@@ -68,14 +68,14 @@ export async function mountViewer(host: HTMLElement, slug: string, o: Opt) {
   const cv = document.createElement("canvas"); cv.width = cv.height = 256;
   const g = cv.getContext("2d")!, gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
   gr.addColorStop(0, `rgba(0,0,0,${o.dark ? 0.75 : 0.42})`); gr.addColorStop(0.45, `rgba(0,0,0,${o.dark ? 0.35 : 0.14})`); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(12, 6.4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(12.5, 12.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = bb.min.y - c.y - 0.02; pivot.add(shadow);
 
   let yaw = -0.45, pitch = 0.1, vy = 0, ty = -0.45, tp = 0.1, dist2 = 42, td = 42, drag = false, touched = o.still, visible = true, raf = 0, last = 0;
   const pts = new Map<number, { x: number; y: number }>(); let pinch = 0;
   const size = () => {
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
-    renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < 0.62 ? 32 : 24; cam.updateProjectionMatrix(); paint(); back.needsUpdate = true; wake();
+    renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = Math.min(34, Math.max(15.5, 13.5 / Math.min(1, w / h))); cam.updateProjectionMatrix(); paint(); back.needsUpdate = true; wake();
   };
   const frame = (t: number) => {
     raf = 0; const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;

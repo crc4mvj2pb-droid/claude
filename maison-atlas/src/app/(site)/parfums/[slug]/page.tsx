@@ -42,7 +42,7 @@ export default async function Perfume({ params }: Props) {
     <Moment w={w} image={p.imageMoment} alt={`${p.place}, ${p.time}`} lines={p.narrative} coords={`${p.latitude}, ${p.longitude}`} clock={<Clock timezone={p.timezone} />} />
     <Notes w={w} identity={p.identity} top={p.topNotes} heart={p.heartNotes} base={p.baseNotes} signature={p.signature} signatureText={p.signatureText} image={p.imageDetail} />
     <section aria-labelledby="flacon" className="border-t border-line">
-      <div className="wrap flex flex-wrap items-end justify-between gap-5 pt-[9vh]"><h2 id="flacon" className="text-[clamp(2.2rem,4.4vw,4.4rem)]">Le flacon</h2><p className="max-w-[34ch] text-muted">Verre transparent, bouchon noir au dessus plat. Faites-le tourner.</p></div>
+      <div className="wrap flex flex-wrap items-end justify-between gap-5 pt-[9vh]"><h2 id="flacon" className="text-[clamp(2.2rem,4.4vw,4.4rem)]">Le flacon</h2><p className="max-w-[34ch] text-muted">Un cylindre de verre, large et bas. Un bouchon rond au dessus plat. Faites-le tourner.</p></div>
       <Viewer slug={p.slug} name={p.name} w={w} />
     </section>
     <section id="acheter" aria-labelledby="acheter-t" className="wrap grid scroll-mt-16 items-center gap-x-[6vw] gap-y-10 border-t border-line py-[12vh] md:grid-cols-2">

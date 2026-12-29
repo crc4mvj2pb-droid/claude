@@ -11,17 +11,17 @@ export const cities = [
   ["mexico", "005", "MEXICO", "19:08", "#bf5a33"], ["new-york", "006", "NEW YORK", "15:42", "#6b655c"],
 ];
 const out = new URL("../public/labels/", import.meta.url).pathname; mkdirSync(out, { recursive: true });
-const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1000, height: 1300 } });
+const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1300, height: 1000 } });
 for (const [slug, ref, name, time, accent] of cities) {
-  const [h, m] = time.split(":").map(Number); const x = 110 + ((h + m / 60) / 24) * 780;
+  const [h, m] = time.split(":").map(Number); const x = 130 + ((h + m / 60) / 24) * 1040;
   await p.setContent(`<style>@font-face{font-family:Y;src:url(data:font/woff2;base64,${font});font-weight:1 1000}
-  *{margin:0}body{width:1000px;height:1300px;background:#f7f1e4;color:#15130f;font-family:Y;position:relative;overflow:hidden}
-  div{position:absolute;left:0;width:1000px;text-align:center;line-height:1}</style>
-  <div style="top:120px;font-size:62px;letter-spacing:.36em;text-indent:.36em;font-weight:480">MAISON ATLAS</div>
-  <div style="top:430px;font-size:290px;font-weight:200;letter-spacing:.03em;font-variant-numeric:lining-nums">${ref}</div>
-  <div style="top:880px;left:110px;width:780px;height:3px;background:#15130f"></div>
-  <div style="top:852px;left:${x - 4}px;width:9px;height:59px;background:${accent}"></div>
-  <div style="top:1010px;font-size:118px;letter-spacing:.2em;text-indent:.2em;font-weight:400">${name}</div>`);
+  *{margin:0}body{width:1300px;height:1000px;background:#f7f1e4;color:#15130f;font-family:Y;position:relative;overflow:hidden}
+  div{position:absolute;left:0;width:1300px;text-align:center;line-height:1}</style>
+  <div style="top:105px;font-size:62px;letter-spacing:.36em;text-indent:.36em;font-weight:480">MAISON ATLAS</div>
+  <div style="top:265px;font-size:290px;font-weight:200;letter-spacing:.03em;font-variant-numeric:lining-nums">${ref}</div>
+  <div style="top:656px;left:130px;width:1040px;height:3px;background:#15130f"></div>
+  <div style="top:628px;left:${x - 4}px;width:9px;height:59px;background:${accent}"></div>
+  <div style="top:765px;font-size:118px;letter-spacing:.2em;text-indent:.2em;font-weight:400">${name}</div>`);
   await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(150);
   await p.screenshot({ path: out + slug + ".png" });
 }

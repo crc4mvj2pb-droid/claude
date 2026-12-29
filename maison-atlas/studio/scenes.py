@@ -76,28 +76,28 @@ H = {  # direction du soleil, puissance, couleur, cache, distance, ciel, puissan
     "rome":     dict(d=(1.0, .85, -.95), p=6.6, c=(1, .95, .84), g="olive", a=.9, w=(.96, .97, .90), k=.52, e=.10, glow=.045),
     "new-york": dict(d=(-1.0, .8, -.72), p=6.4, c=(1, .94, .83), g="facades", a=.5, w=(.94, .94, .95), k=.42, e=.08, glow=.04),
     "mexico":   dict(d=(-1.0, .55, -.26), p=6.8, c=(1, .50, .20), g="window", a=1.4, w=(.98, .60, .50), k=.30, e=.05, glow=.05),
-    "london":   dict(d=None, w=(1, .80, .58), k=.06, e=-.1, glow=.012),
-    "paris":    dict(d=None, w=(.42, .52, .72), k=.045, e=-.15, wet=.9, glow=.006),
+    "london":   dict(d=None, w=(1, .80, .58), k=.08, e=.15, glow=.03),
+    "paris":    dict(d=None, w=(.42, .52, .72), k=.06, e=.45, wet=.9, glow=.02),
 }
 
 def heures(out, cities):
     for slug in cities or H:
         h = H[slug]; s = F.reset(SPP, int(2400 * SCALE), int(1350 * SCALE), False); s.cycles.caustics_refractive = False
-        root = F.build(slug, glow=h.get("glow", 0)); root.rotation_euler = (0, 0, math.radians(13))
+        root = F.build(slug, glow=h.get("glow", 0) * .4); root.rotation_euler = (0, 0, math.radians(13))
         wet = h.get("wet", 0)
         wall = stone("wall", (.76, .70, .61) if not wet else (.20, .185, .165), .85, .05, .10); led = stone("ledge", (.70, .64, .55) if not wet else (.13, .122, .11), .5, .16, .16, wet=wet, veins=.35)
         box("Wall", (-90, 13, -20), (90, 15, 90), wall); box("Ledge", (-90, -14, -30), (90, 13.2, 0), led, .25)
         box("Block", (-34, 5.2, 0), (-14.5, 13, 6.2), led, .18)
         world(h["w"], h["k"]); s.view_settings.exposure = h["e"]
         if h["d"]:
-            sun(h["d"], h["p"], h["c"], h["a"]); gobo(h["d"], 42, (0, 4, 6.2), h["g"], 4)
+            sun(h["d"], h["p"], h["c"], h["a"]); gobo(h["d"], 42, (0, 3, 3.6), h["g"], 4)
             sd = -1 if h["d"][0] > 0 else 1
             F.area("Fill", (-sd * 34, -26, 16), (0, 0, 5), 14, 2600 if slug != "mexico" else 1500, h["w"], 20)
         elif slug == "london":
             F.area("Lamp", (-26, 2, 21), (-6, 9, 2), 5, 5200, (1, .66, .34)); F.area("Lamp2", (24, -20, 15), (0, 0, 5), 3, 2300, (1, .78, .52), 14); F.area("Rim", (16, 9, 17), (0, 0, 5), 3, 900, (1, .82, .6))
         else:
             F.area("Lamp", (-30, 6, 15), (-3, 8, 1), 1.6, 5200, (1, .58, .22), 9); F.area("Rim", (20, 7, 13), (0, 0, 6), 2, 2100, (1, .68, .36), 14); F.area("Moon", (6, -34, 26), (0, 0, 5), 12, 1700, (.62, .74, 1)); F.area("Strip", (-15, -14, 7), (0, 0, 5), 1, 520, (1, .74, .45), 16)
-        F.camera((-6.4, -58, 9.4), (-6.4, 0, 7.5), 74, 0.05, 57)
+        F.camera((-4.7, -58, 8.2), (-4.7, 0, 4.7), 104, 0.05, 54.6)
         render(s, f"{out}/{slug}.png", slug)
 
 P = {  # sol, luminosité du fond, exposition, lumière clé
@@ -112,7 +112,7 @@ P = {  # sol, luminosité du fond, exposition, lumière clé
 def portrait(out, photos, cities):
     for slug in cities or P:
         c = P[slug]; s = F.reset(SPP, int(1440 * SCALE), int(1800 * SCALE), False); s.cycles.caustics_refractive = False
-        root = F.build(slug, glow=.004 if slug == "paris" else .03); root.rotation_euler = (0, 0, math.radians(-14))
+        root = F.build(slug, glow=.0016 if slug == "paris" else .012); root.rotation_euler = (0, 0, math.radians(-14))
         box("Ledge", (-60, -30, -12), (60, 9, 0), stone("ledge", c["col"], c["r"], .16, .18, wet=c["wet"], veins=c.get("veins", .3)), .3)
         img = bpy.data.images.load(f"{photos}/{slug}.jpg"); m = bpy.data.materials.new("bg"); m.use_nodes = True; n = m.node_tree; n.nodes.clear()
         t = n.nodes.new("ShaderNodeTexImage"); t.image = img; t.extension = "EXTEND"; e = n.nodes.new("ShaderNodeEmission"); e.inputs[1].default_value = c["b"]; o = n.nodes.new("ShaderNodeOutputMaterial")
@@ -123,7 +123,7 @@ def portrait(out, photos, cities):
         bpy.context.collection.objects.link(bpy.data.objects.new("BG", me))
         world(c["cool"], .10 if slug == "paris" else .34)
         F.area("Key", (-22, 6, 17), (0, 0, 5), 3, c["kp"], c["key"], 12); F.area("Rim", (19, 9, 13), (0, 0, 6), 2, c["kp"] * .6, c["key"], 14); F.area("Front", (7, -36, 24), (0, 0, 5), 9, 2600, c["cool"])
-        F.camera((0, -44, 8.2), (0, 0, 6.6), 78, 0.05, 43.2)
+        F.camera((0, -44, 6.6), (0, 0, 4.6), 104, 0.05, 40.6)
         render(s, f"{out}/{slug}.png", slug)
 
 def render(s, path, slug):

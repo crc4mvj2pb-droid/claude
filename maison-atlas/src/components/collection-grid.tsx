@@ -36,11 +36,11 @@ function Cell({ a, price, on, set, eager }: { a: Actor; price?: string; on: bool
           <span className="num text-lg">{a.refNo}</span><span className={`num text-lg transition-opacity duration-700 ${on ? "opacity-100" : "opacity-0"}`}>{a.time}</span>
         </span>
         <span className="pointer-events-none absolute inset-0 grid place-items-center">
-          <span className="relative block w-[min(52%,15.5rem)] -translate-y-[3%]">
+          <span className="relative block w-[min(80%,21rem)] -translate-y-[3%]">
             <span aria-hidden className="absolute inset-x-[-40%] top-[5%] bottom-[-8%] -z-10 blur-3xl transition-opacity duration-1000" style={{ background: `radial-gradient(closest-side, ${w.glow}99, transparent)`, opacity: on ? 1 : 0 }} />
-            <span aria-hidden className="absolute inset-x-[2%] bottom-[5.5%] -z-10 h-[4%] rounded-[50%] bg-black/30 blur-md transition-opacity duration-700" style={{ opacity: on ? 0.9 : 0.55 }} />
+            <span aria-hidden className="absolute inset-x-[8%] bottom-[3%] -z-10 h-[4%] rounded-[50%] bg-black/30 blur-md transition-opacity duration-700" style={{ opacity: on ? 0.9 : 0.55 }} />
             <div ref={bottle} className="transition-transform duration-[1500ms] ease-atlas" style={{ transform: on ? `translate(${g[2]}%, ${g[3]}%) scale(1.045)` : "none", visibility: playing === a.slug ? "hidden" : "visible" }}>
-              <Turntable slug={a.slug} angle={angle} load={near} alt={`Flacon ${a.name}`} sizes="248px" priority={eager} />
+              <Turntable slug={a.slug} angle={angle} load={near} alt={`Flacon ${a.name}`} sizes="336px" priority={eager} />
             </div>
           </span>
         </span>

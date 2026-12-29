@@ -31,7 +31,7 @@ export function Viewer({ slug, name, w }: { slug: string; name: string; w: World
   return (
     <div ref={ref} className="relative h-[min(86svh,54rem)] w-full" data-viewer={state}>
       <div ref={host} tabIndex={0} role="application" aria-label={`Flacon ${name} en 3D. Flèches pour tourner, plus et moins pour zoomer.`} onKeyDown={key} className={`absolute inset-0 cursor-grab touch-pan-y transition-opacity duration-1000 outline-offset-[-6px] active:cursor-grabbing ${state === "ready" ? "opacity-100" : "opacity-0"}`} />
-      {state !== "ready" && <div className={`pointer-events-none absolute inset-0 grid place-items-center transition-opacity ${state === "wait" ? "opacity-40" : ""}`}><Turntable slug={slug} angle={angle} alt={`Flacon ${name}`} sizes="40vh" className="h-[72%]" /></div>}
+      {state !== "ready" && <div className={`pointer-events-none absolute inset-0 grid place-items-center transition-opacity ${state === "wait" ? "opacity-40" : ""}`}><Turntable slug={slug} angle={angle} alt={`Flacon ${name}`} sizes="60vh" className="w-[min(80vw,60svh)]" /></div>}
       {state === "ready" && <div className="absolute inset-x-0 bottom-4 flex justify-center gap-2 text-fg">
         <button type="button" className={b} onClick={() => ctl.current?.zoom(-1)}>Éloigner</button><button type="button" className={b} onClick={() => ctl.current?.zoom(1)}>Rapprocher</button><button type="button" className={b} onClick={() => ctl.current?.reset()}>Vue de face</button>
       </div>}

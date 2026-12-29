@@ -24,7 +24,7 @@ export default async function ArticlePage({ params }: Props) {
       <div className="wrap grid gap-x-[6vw] gap-y-14 py-[12vh] md:grid-cols-[1fr_minmax(0,38rem)_1fr]">
         <p className="num text-muted">{a.publishedAt?.toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Paris" })}</p>
         <div className="prose-atlas text-[1.25rem] leading-[1.7]" dangerouslySetInnerHTML={{ __html: markdown(a.body) }} />
-        {p && <Link href={`/parfums/${p.slug}`} className="group w-44 self-end justify-self-center text-center"><Image src={`/flacons/${p.slug}-s.webp`} alt="" width={280} height={440} className="mx-auto w-28 transition-transform duration-1000 ease-atlas group-hover:-translate-y-2" /><span className="mt-3 block uppercase">{p.name}</span></Link>}
+        {p && <Link href={`/parfums/${p.slug}`} className="group w-44 self-end justify-self-center text-center"><Image src={`/flacons/${p.slug}-s.webp`} alt="" width={360} height={300} className="mx-auto w-40 transition-transform duration-1000 ease-atlas group-hover:-translate-y-2" /><span className="mt-3 block uppercase">{p.name}</span></Link>}
       </div>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
     </article>);

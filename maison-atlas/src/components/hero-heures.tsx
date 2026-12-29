@@ -42,7 +42,7 @@ export function HeroHeures({ heures, slogan, cta }: { heures: Heure[]; slogan: s
         <div key={h.slug} aria-hidden={k !== i} className={`absolute inset-0 transition-opacity duration-[1400ms] ease-atlas ${k === i ? "opacity-100" : "opacity-0"}`}>
           <Image src={`/images/heure-${h.slug}.jpg`} alt="" fill sizes="64px" className="scale-125 object-cover object-[0%_30%] blur-2xl wide:hidden" />
           <div className="absolute inset-x-0 top-[21svh] h-[52svh] tall:[mask-image:linear-gradient(transparent,#000_22%,#000_82%,transparent)] wide:inset-0 wide:h-full">
-            <Image src={`/images/heure-${h.slug}.jpg`} alt={k === i ? `Flacon MAISON ATLAS ${h.name} posé sur la pierre, lumière de ${h.time}` : ""} fill priority={k === start} sizes="(max-aspect-ratio: 1/1) 93vh, (max-aspect-ratio: 16/9) 178vh, 100vw" quality={82} className="object-cover object-[78.5%_100%] wide:object-[69%_100%]" />
+            <Image src={`/images/heure-${h.slug}.jpg`} alt={k === i ? `Flacon MAISON ATLAS ${h.name} posé sur la pierre, lumière de ${h.time}` : ""} fill priority={k === start} sizes="(max-aspect-ratio: 1/1) 93vh, (max-aspect-ratio: 16/9) 178vh, 100vw" quality={82} className="object-cover object-[96%_100%] wide:object-[69%_100%]" />
           </div>
         </div>
       ))}

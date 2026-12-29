@@ -5,13 +5,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, flacon as F
 ANGLES = list(range(0, 19, 2)) + list(range(27, 334, 9)) + list(range(342, 360, 2))
 out, a, b, cities = sys.argv[1], int(sys.argv[2]), min(int(sys.argv[3]), len(ANGLES)), sys.argv[4:] or list(F.CITIES)
-W, H, SPP = int(os.environ.get("W", 560)), int(os.environ.get("H", 880)), int(os.environ.get("SPP", 16))
+W, H, SPP = int(os.environ.get("W", 720)), int(os.environ.get("H", 720)), int(os.environ.get("SPP", 16))
 for slug in cities:
     s = F.reset(SPP, W, H); root = F.build(slug, alpha=True)
     s.view_settings.exposure = 0.4
     w = bpy.data.worlds.new("W"); s.world = w; w.use_nodes = True
     w.node_tree.nodes["Background"].inputs[0].default_value = (0.80, 0.79, 0.77, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 0.42
-    t = (0, 0, 5.5)
+    t = (0, 0, 3)
     F.area("Key", (-17, -13, 17), t, 9, 5200, (1, 0.975, 0.94), 18)
     F.area("Rim", (19, 7, 9), t, 5, 5200, (0.95, 0.975, 1), 22)
     F.area("Strip", (12, -20, 7), t, 1.4, 1500, (1, 1, 1), 20)
@@ -20,7 +20,7 @@ for slug in cities:
     for o in bpy.data.objects:
         if o.type == "LIGHT": o.visible_camera = False
     back.visible_transmission = False
-    F.camera((0, -47, 8.0), (0, 0, 5.62), 118)
+    F.camera((0, -47, 6.6), (0, 0, 3.08), 196)
     os.makedirs(f"{out}/{slug}", exist_ok=True)
     for i in range(a, b):
         p = f"{out}/{slug}/{i:03d}.png"

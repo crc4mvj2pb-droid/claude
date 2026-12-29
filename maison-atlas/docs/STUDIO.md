@@ -2,10 +2,12 @@
 
 Tous les visuels du flacon viennent d'un seul modèle paramétrique, `studio/flacon.py`. Outils : Python avec `bpy` (Blender), `numpy<2`, `pillow`, `opencv-python-headless`.
 
+**Forme.** Deux cylindres superposés, ronds vus du dessus, sans aucune face plane. Corps : 7,2 cm de diamètre, 4,5 cm de haut, épaules arrondies de 5,5 mm. Bouchon : 3,7 cm de diamètre, 1,45 cm de haut, dessus plat. Ces cotes, en tête de `studio/flacon.py`, sont une proposition de design : elles restent à valider avec le verrier. Elles sont communes aux six parfums ; seuls l'étiquette et la teinte du jus changent.
+
 | Étape | Commande | Produit |
 | --- | --- | --- |
 | Étiquettes | `node studio/labels.mjs` | `public/labels/*.png`, à convertir en WebP |
-| Vues fixes | `W=1120 H=1760 SPP=32 python studio/turntable.py stills 0 1` | une image de face par parfum |
+| Vues fixes | `W=1440 H=1440 SPP=32 python studio/turntable.py stills 0 1` | une image de face par parfum |
 | Rotation | `python studio/turntable.py seq 0 54` | 54 vues par parfum (environ une heure sur 4 cœurs) |
 | Assemblage | `python studio/pack.py seq stills public/flacons` | planches WebP du site |
 | Décors | `python studio/scenes.py heures <dossier>` et `portrait <dossier> <photos>` | accueil et campagne |
@@ -15,7 +17,7 @@ Tous les visuels du flacon viennent d'un seul modèle paramétrique, `studio/fla
 ## Remplacer le flacon
 
 - **Par un modèle définitif.** Exporter un GLB dont les objets se nomment `Glass`, `GlassInner`, `Liquid`, `Tube`, `Pump`, `Collar`, `Cap`, `Label`. Le remplacer dans `public/models/`. Les matières sont dans `src/components/viewer-scene.ts`.
-- **Par des photographies.** Déposer `public/flacons/<parfum>.webp` (1120 × 1760, fond transparent) et `<parfum>-s.webp` (560 × 880). Sans planches de rotation, l'image reste fixe et tout le reste fonctionne.
+- **Par des photographies.** Déposer `public/flacons/<parfum>.webp` (1440 × 1200, fond transparent) et `<parfum>-s.webp` (720 × 600). Sans planches de rotation, l'image reste fixe et tout le reste fonctionne.
 
 ## Ajouter un septième parfum
 

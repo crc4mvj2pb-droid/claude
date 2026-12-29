@@ -1,15 +1,18 @@
-"""Flacon MAISON ATLAS — source 3D paramétrique (Blender / Cycles).
+"""Flacon MAISON ATLAS : source 3D paramétrique (Blender / Cycles).
 
-Corps cylindrique aplati (section « stade »), verre transparent, bouchon cylindrique
-séparé à dessus plat. Unité : 1 = 1 cm. La face avant regarde -Y.
+Deux cylindres superposés : un corps rond, large et bas, en verre transparent ; un bouchon
+rond, plus petit et bas, à dessus plat. Aucune face plane. Unité : 1 = 1 cm. L'avant regarde -Y.
 """
 import bpy, math, os
 from mathutils import Vector
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HALF_W, HALF_D, BODY_H = 3.55, 1.5, 8.9      # demi-largeur, demi-profondeur, hauteur du corps
-WALL, BASE = 0.34, 1.0                       # épaisseur du verre, culot
-NECK_R, CAP_R, CAP_H, COLLAR_H = 0.78, 1.12, 2.35, 0.32
+BODY_R, BODY_H, SHOULDER = 3.6, 4.5, 0.55    # rayon, hauteur et arrondi d'épaule du corps
+WALL, BASE = 0.32, 0.72                      # épaisseur du verre, culot
+CAP_R, CAP_H = 1.85, 1.45                     # bouchon
+NECK_R, COLLAR_H = 1.25, 0.16                # bague entre les deux cylindres
+LABEL_W, LABEL_H, LABEL_Z = 3.25, 2.5, 2.12  # étiquette, courbée sur le corps
+TOTAL_H = BODY_H + COLLAR_H + 0.03 + CAP_H
 CITIES = {
     "paris":    dict(liquid=(0.90, 0.885, 0.83), tint=(0.62, 0.53, 0.36), accent=(0.40, 0.24, 0.07)),
     "london":   dict(liquid=(0.965, 0.90, 0.76), tint=(0.8, 0.62, 0.33), accent=(0.48, 0.34, 0.15)),
@@ -19,23 +22,7 @@ CITIES = {
     "new-york": dict(liquid=(0.86, 0.73, 0.56), tint=(0.55, 0.33, 0.15), accent=(0.14, 0.12, 0.10)),
 }
 
-def ring(z, inset, n=48, hw=HALF_W, r=HALF_D):
-    """Contour stade, réduit de `inset` ; 2n + segments plats."""
-    f, rr, pts = hw - r, max(r - inset, 0.001), []
-    flat = 14
-    for i in range(n + 1):
-        a = -math.pi / 2 + math.pi * i / n
-        pts.append((f + rr * math.cos(a), rr * math.sin(a), z))
-    for i in range(1, flat):
-        pts.append((f - 2 * f * i / flat, rr, z))
-    for i in range(n + 1):
-        a = math.pi / 2 + math.pi * i / n
-        pts.append((-f + rr * math.cos(a), rr * math.sin(a), z))
-    for i in range(1, flat):
-        pts.append((-f + 2 * f * i / flat, -rr, z))
-    return pts
-
-def circle(z, r, n=128):
+def circle(z, r, n=192):
     return [(r * math.cos(2 * math.pi * i / n), r * math.sin(2 * math.pi * i / n), z) for i in range(n)]
 
 def loft(name, rings, mat, flip=False, smooth=True, cap=True):
@@ -56,11 +43,7 @@ def loft(name, rings, mat, flip=False, smooth=True, cap=True):
     if mat: me.materials.append(mat)
     return o
 
-def bevelled(z0, z1, inset, bot, top, seg=10, make=ring, **k):
-    rs = []
-    for i in range(seg + 1):
-        a = math.pi / 2 * i / seg
-        rs.append(make(z0 + bot * (1 - math.sin(a)), inset + bot * (1 - math.cos(a)), **k))
+def bevelled(z0, z1, inset, bot, top, seg=10, make=None, **k):
     rs = [make(z0 + bot * (1 - math.cos(math.pi/2*i/seg)), inset + bot * (1 - math.sin(math.pi/2*i/seg)), **k) for i in range(seg + 1)]
     for i in range(1, 16):
         rs.append(make(z0 + bot + (z1 - top - z0 - bot) * i / 16, inset, **k))
@@ -85,10 +68,10 @@ def build(slug, alpha=False, glow=0.0):
     glass.node_tree.links.new(va.outputs[0], glass.node_tree.nodes["Material Output"].inputs["Volume"])
     liq = material("liquid", Base_Color=(1, 1, 1, 1), Roughness=0.0, IOR=1.36)
     liq.node_tree.nodes["Principled BSDF"].inputs["Transmission Weight"].default_value = 1
-    vb = liq.node_tree.nodes.new("ShaderNodeVolumeAbsorption"); vb.inputs["Color"].default_value = (*c["liquid"], 1); vb.inputs["Density"].default_value = 0.34
+    vb = liq.node_tree.nodes.new("ShaderNodeVolumeAbsorption"); vb.inputs["Color"].default_value = (*c["liquid"], 1); vb.inputs["Density"].default_value = 0.13
     liq.node_tree.links.new(vb.outputs[0], liq.node_tree.nodes["Material Output"].inputs["Volume"])
     if alpha:  # fond transparent : la teinte du jus est portée par la matière elle-même (absorption neutre + émission)
-        n = liq.node_tree; SIG = 0.17
+        n = liq.node_tree; SIG = 0.08
         vb.inputs["Color"].default_value = (0, 0, 0, 1); vb.inputs["Density"].default_value = SIG
         em = n.nodes.new("ShaderNodeEmission"); em.inputs["Color"].default_value = (*c["tint"], 1); em.inputs["Strength"].default_value = SIG * 1.15
         ad = n.nodes.new("ShaderNodeAddShader"); n.links.new(vb.outputs[0], ad.inputs[0]); n.links.new(em.outputs[0], ad.inputs[1])
@@ -114,27 +97,31 @@ def build(slug, alpha=False, glow=0.0):
             n.links.new(lp.outputs["Is Shadow Ray"], mx.inputs[0]); n.links.new(surf, mx.inputs[1]); n.links.new(tr.outputs[0], mx.inputs[2]); n.links.new(mx.outputs[0], out.inputs["Surface"])
     root = bpy.data.objects.new("Flacon", None); bpy.context.collection.objects.link(root)
     parts = []
-    parts.append(loft("Glass", bevelled(0, BODY_H, 0, 0.16, 0.42), glass))
-    inner_hw = HALF_W - WALL; inner_r = HALF_D - WALL
-    ir = lambda z, ins: ring(z, ins, hw=inner_hw, r=inner_r)
-    parts.append(loft("GlassInner", bevelled(BASE, BODY_H - WALL, 0, 0.5, 0.34, make=ir), glass, flip=True))
-    LV = BODY_H - 1.45
-    lr = lambda z, ins: ring(z, ins - 0.012, hw=inner_hw, r=inner_r)
-    lrs = bevelled(BASE - 0.012, LV + 0.6, 0, 0.5, 0.02, make=lr)
-    lrs = [r for r in lrs if r[0][2] < LV - 0.05] + [lr(LV, 0), lr(LV + 0.05, 0.004), lr(LV + 0.03, 0.05), lr(LV, 0.14)]
+    body = lambda z, ins: circle(z, BODY_R - ins)
+    parts.append(loft("Glass", bevelled(0, BODY_H, 0, 0.22, SHOULDER, 14, make=body), glass))
+    IR = BODY_R - WALL; ir = lambda z, ins: circle(z, IR - ins)
+    parts.append(loft("GlassInner", bevelled(BASE, BODY_H - WALL, 0, 0.3, SHOULDER - 0.12, 12, make=ir), glass, flip=True))
+    LV = BODY_H - 1.0; lr = lambda z, ins: circle(z, IR + 0.012 - ins)
+    lrs = [r for r in bevelled(BASE - 0.012, LV + 0.6, 0, 0.3, 0.02, 12, make=lr) if r[0][2] < LV - 0.05]
+    lrs += [lr(LV, 0), lr(LV + 0.05, 0.004), lr(LV + 0.03, 0.05), lr(LV, 0.14)]  # ménisque
     parts.append(loft("Liquid", lrs, liq))
-    parts.append(loft("Tube", [circle(BASE + 0.1, 0.1, 24), circle(BODY_H - WALL, 0.1, 24)], tube))
-    parts.append(loft("Pump", cyl(BODY_H - 1.0, BODY_H + 0.05, 0.42, 0.05), collar))
-    parts.append(loft("Collar", cyl(BODY_H - 0.005, BODY_H + COLLAR_H, NECK_R + 0.08, 0.05), collar))
-    parts.append(loft("Cap", cyl(BODY_H + COLLAR_H + 0.03, BODY_H + COLLAR_H + 0.03 + CAP_H, CAP_R, 0.07), cap))
-    # étiquette : feuille mince posée sur la face avant plane
-    w, h, cz, y = 1.52, 1.52 * 1.3, 4.25, -HALF_D - 0.012
-    me = bpy.data.meshes.new("Label"); b = 0.012
-    vs = [(-w, y, cz - h), (w, y, cz - h), (w, y, cz + h), (-w, y, cz + h)] + [(sx * w, -HALF_D, cz + sz * h) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-    me.from_pydata(vs, [], [(0, 1, 2, 3), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)])
+    parts.append(loft("Tube", [circle(BASE + 0.08, 0.09, 24), circle(BODY_H - WALL, 0.09, 24)], tube))
+    parts.append(loft("Pump", cyl(BODY_H - 0.72, BODY_H + 0.05, 0.4, 0.05), collar))
+    parts.append(loft("Collar", cyl(BODY_H - 0.005, BODY_H + COLLAR_H, NECK_R, 0.04), collar))
+    parts.append(loft("Cap", cyl(BODY_H + COLLAR_H + 0.03, BODY_H + COLLAR_H + 0.03 + CAP_H, CAP_R, 0.06), cap))
+    # étiquette : feuille mince qui suit la courbe du verre
+    me = bpy.data.meshes.new("Label"); N, half = 48, LABEL_W / 2 / BODY_R; vs = []
+    for r in (BODY_R + 0.012, BODY_R + 0.001):
+        for z in (LABEL_Z - LABEL_H / 2, LABEL_Z + LABEL_H / 2):
+            vs += [(r * math.sin(-half + 2 * half * i / N), -r * math.cos(-half + 2 * half * i / N), z) for i in range(N + 1)]
+    M = N + 1; fs = [(i, i + 1, M + i + 1, M + i) for i in range(N)] + [(2 * M + i, 3 * M + i, 3 * M + i + 1, 2 * M + i + 1) for i in range(N)]
+    fs += [(i, 2 * M + i, 2 * M + i + 1, i + 1) for i in range(N)] + [(M + i, M + i + 1, 3 * M + i + 1, 3 * M + i) for i in range(N)]
+    fs += [(0, M, 3 * M, 2 * M), (N, 2 * M + N, 3 * M + N, M + N)]
+    me.from_pydata(vs, [], fs)
+    for q in me.polygons[:2 * N]: q.use_smooth = True
     uv = me.uv_layers.new(name="UVMap")
     for li, l in enumerate(me.loops):
-        x, _, z = me.vertices[l.vertex_index].co; uv.data[li].uv = ((x + w) / (2 * w), (z - cz + h) / (2 * h))
+        k = l.vertex_index % (2 * M); uv.data[li].uv = ((k % M) / N, k // M)
     me.materials.append(label); lo = bpy.data.objects.new("Label", me); bpy.context.collection.objects.link(lo); parts.append(lo)
     for p in parts: p.parent = root
     return root

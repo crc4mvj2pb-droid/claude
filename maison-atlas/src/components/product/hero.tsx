@@ -32,12 +32,12 @@ export function ProductHero(p: P) {
 
   const bottle = (className: string) => (
     <div className={`absolute ${className}`}>
-      {p.w.scene === "reflet" && <div aria-hidden className="absolute inset-x-0 top-[83%] h-[42%] overflow-hidden opacity-45 blur-[3px] [mask-image:linear-gradient(#000,transparent_85%)]"><Image src={`/flacons/${p.slug}-s.webp`} alt="" width={560} height={880} className="w-full -scale-y-100" /></div>}
-      {p.w.scene !== "reflet" && <span aria-hidden className="absolute inset-x-[0%] bottom-[6%] h-[4%] rounded-[50%] bg-black/45 blur-lg" />}
+      {p.w.scene === "reflet" && <div aria-hidden className="absolute inset-x-0 top-[91%] h-[52%] overflow-hidden opacity-45 blur-[3px] [mask-image:linear-gradient(#000,transparent_85%)]"><Image src={`/flacons/${p.slug}-s.webp`} alt="" width={720} height={600} className="w-full -scale-y-100" /></div>}
+      {p.w.scene !== "reflet" && <span aria-hidden className="absolute inset-x-[7%] bottom-[2.5%] h-[6%] rounded-[50%] bg-black/45 blur-lg" />}
       <div ref={box} role="slider" tabIndex={0} aria-label={`Tourner le flacon ${p.name}`} aria-valuemin={0} aria-valuemax={360} aria-valuenow={0} aria-valuetext="Flèches gauche et droite pour tourner"
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={key}
         className="relative cursor-grab touch-pan-y select-none active:cursor-grabbing" style={{ visibility: arriving ? "hidden" : "visible" }} data-bottle>
-        <Turntable slug={p.slug} angle={angle} set="l" load={load} alt={`Flacon MAISON ATLAS ${p.refNo} ${p.name}`} priority sizes="(max-width: 768px) 70vw, 46vh" />
+        <Turntable slug={p.slug} angle={angle} set="l" load={load} alt={`Flacon MAISON ATLAS ${p.refNo} ${p.name}`} priority sizes="(max-width: 768px) 84vw, 66vh" />
       </div>
     </div>
   );
@@ -56,27 +56,27 @@ export function ProductHero(p: P) {
       {p.w.scene === "reflet" && (<>
         <motion.div style={{ y: drift }} className="absolute inset-0 -z-20">{photo("", "linear-gradient(to top,#0f0f10 4%,#0f0f1066 45%,#0f0f1099)")}</motion.div>
         {title("inset-x-0 top-[13svh] -z-10 text-center text-[clamp(5.5rem,25vw,27rem)] text-fg/90 wide:top-[11svh]")}
-        {bottle("bottom-[21svh] left-1/2 w-[min(56vw,38svh)] -translate-x-1/2 wide:bottom-[13svh] wide:w-[42svh]")}
+        {bottle("bottom-[29svh] left-1/2 w-[min(86vw,50svh)] -translate-x-1/2 wide:bottom-[13svh] wide:w-[min(52vw,64svh)]")}
         {info("wrap inset-x-0 bottom-7 wide:right-auto wide:max-w-md wide:bottom-12")}
         <Atmosphere kind="pluie" />
       </>)}
       {p.w.scene === "salon" && (<>
         <div className="absolute inset-x-[7vw] top-[5.5rem] bottom-[33svh] wide:inset-x-auto wide:left-1/2 wide:bottom-0 wide:w-[min(46vw,78svh)] wide:-translate-x-1/2">{photo("", "tall:bg-[linear-gradient(#1c1813b3,#1c181300_38%)] wide:bg-[linear-gradient(to_top,#efe6d5e6,#efe6d500_42%)]")}</div>
         {title("top-[7rem] left-[calc(7vw+1rem)] z-10 text-[clamp(3.6rem,8vw,8.5rem)] tall:text-ivory wide:top-auto wide:bottom-14 wide:left-[4.5vw]")}
-        {bottle("bottom-[27svh] left-1/2 w-[min(52vw,36svh)] -translate-x-1/2 wide:bottom-[5svh] wide:w-[44svh]")}
+        {bottle("bottom-[30svh] left-1/2 w-[min(76vw,48svh)] -translate-x-1/2 wide:bottom-[6svh] wide:w-[min(38vw,58svh)]")}
         {info("inset-x-[7vw] bottom-7 wide:inset-x-auto wide:right-[4.5vw] wide:bottom-14 wide:w-[22vw]")}
       </>)}
       {p.w.scene === "jardin" && (<>
         <motion.div style={{ y: drift }} className="absolute inset-x-0 top-[4.75rem] bottom-[38svh] -z-20 wide:right-[40vw] wide:bottom-0">{photo("", "bg-[linear-gradient(#1a1e12a6,#1a1e1200_45%)] wide:bg-[linear-gradient(to_top,#1a1e12b3,#1a1e1200_50%)]")}</motion.div>
         <Atmosphere kind="feuilles" />
-        {bottle("right-[4vw] bottom-[29svh] w-[min(48vw,36svh)] wide:right-auto wide:bottom-[6svh] wide:left-[60vw] wide:w-[43svh] wide:-translate-x-1/2")}
+        {bottle("right-[3vw] bottom-[31svh] w-[min(72vw,46svh)] wide:right-auto wide:bottom-[7svh] wide:left-[57vw] wide:w-[min(35vw,56svh)] wide:-translate-x-1/2")}
         {title("top-[7rem] left-[5vw] z-10 text-[clamp(5rem,15vw,15rem)] text-paper wide:top-auto wide:bottom-10 wide:left-[4.5vw]")}
         {info("wrap inset-x-0 bottom-7 wide:right-0 wide:left-auto wide:bottom-14 wide:w-[27vw] wide:pl-0")}
       </>)}
       {p.w.scene === "vide" && (<>
         <div className="absolute top-[4.75rem] bottom-0 left-0 w-[24vw] wide:w-[23vw]">{photo()}</div>
         {title("top-[6.5rem] right-[5vw] text-[clamp(4.6rem,min(12vw,19svh),13rem)] [writing-mode:vertical-rl] [&>span]:mb-0 [&>span]:ml-4 wide:right-[7vw]")}
-        {bottle("bottom-[31svh] left-[27vw] w-[min(44vw,30svh)] wide:bottom-[9svh] wide:left-[43vw] wide:w-[34svh]")}
+        {bottle("bottom-[33svh] left-[25vw] w-[min(54vw,40svh)] wide:bottom-[10svh] wide:left-[43vw] wide:w-[min(32vw,52svh)]")}
         {info("right-[5vw] bottom-7 left-[29vw] wide:right-auto wide:bottom-14 wide:left-[27vw] wide:w-[15vw] wide:min-w-52")}
         <Atmosphere kind="petales" />
       </>)}
@@ -85,13 +85,13 @@ export function ProductHero(p: P) {
         <motion.div aria-hidden style={{ y: sun, x: "-50%" }} className="absolute top-[23svh] left-1/2 -z-20 aspect-square w-[min(92vw,74svh)] rounded-full bg-[radial-gradient(circle_at_50%_78%,#ffe3b8,#f7a864_42%,#dd6a35_78%,#cf5a2b)]" />
         <div className="absolute inset-x-0 bottom-0 -z-10 h-[58svh] [mask-image:linear-gradient(to_top,#000_55%,transparent)]">{photo("mix-blend-multiply", "linear-gradient(to top,#2a150d 12%,#c4552a66 60%,#e2703a33)")}<div className="absolute inset-0 bg-[linear-gradient(to_top,#2a150d_6%,transparent_60%)]" /></div>
         {title("inset-x-0 top-[11svh] text-center text-[clamp(4.4rem,18.5vw,20rem)] text-[#ffe9cf] wide:top-[9svh] [&>span]:hidden")}
-        {bottle("bottom-[26svh] left-1/2 w-[min(54vw,38svh)] -translate-x-1/2 wide:bottom-[8svh] wide:w-[43svh]")}
+        {bottle("bottom-[30svh] left-1/2 w-[min(84vw,50svh)] -translate-x-1/2 wide:bottom-[9svh] wide:w-[min(50vw,62svh)]")}
         {info("wrap inset-x-0 bottom-7 wide:right-auto wide:bottom-12 wide:max-w-md")}
       </>)}
       {p.w.scene === "verticale" && (<>
         <div className="absolute inset-x-0 top-[4.75rem] bottom-[31svh] -z-20 wide:right-[25vw] wide:bottom-0 [&_.reveal[data-on=true]]:[--p:.62]">{photo("", "linear-gradient(20deg,#0e0d0ce6 8%,#0e0d0c66 45%,transparent 65%)")}</div>
         {title("bottom-[33svh] left-[5vw] z-10 max-w-min text-[clamp(4.4rem,14vw,15rem)] leading-[0.78] tracking-[-0.02em] text-paper wide:bottom-10 wide:left-[4.5vw]")}
-        {bottle("right-[3vw] bottom-[35svh] w-[min(44vw,33svh)] wide:right-[14vw] wide:bottom-[6svh] wide:w-[44svh]")}
+        {bottle("right-[2vw] bottom-[37svh] w-[min(66vw,42svh)] wide:right-[13vw] wide:bottom-[6svh] wide:w-[min(38vw,58svh)]")}
         {info("wrap inset-x-0 bottom-7 wide:right-[2vw] wide:left-auto wide:top-[7rem] wide:bottom-auto wide:w-[20vw] wide:p-0")}
       </>)}
       <div className="absolute top-[5.5rem] right-[4.5vw] z-10 hidden text-right text-base wide:block">{["verticale", "vide", "salon"].includes(p.w.scene) ? null : p.clock}</div>

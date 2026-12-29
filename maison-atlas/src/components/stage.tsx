@@ -45,7 +45,7 @@ export function StageProvider({ children }: { children: ReactNode }) {
     busy.current = true; skip.current = false;
     router.prefetch(href);
     void loadFrames(a.slug, "l").catch(() => {});
-    const h = Math.min(window.innerHeight * 0.7, (window.innerWidth * 0.8 * 880) / 560), w = (h * 560) / 880;
+    const w = Math.min(window.innerHeight * 0.74, window.innerWidth * 0.88), h = (w * 5) / 6;
     box.current = { w, h };
     x.jump(from.left); y.jump(from.top); scale.jump(from.width / w); angle.jump(start);
     targets.current.delete(a.slug);
@@ -106,7 +106,7 @@ export function StageProvider({ children }: { children: ReactNode }) {
             </RevealPhoto>
           </div>
           <div ref={node} className="absolute top-0 left-0 origin-top-left will-change-transform" style={{ width: box.current.w, height: box.current.h }}>
-            <Turntable slug={actor.slug} angle={angle} set="l" load alt="" sizes="60vh" priority />
+            <Turntable slug={actor.slug} angle={angle} set="l" load alt="" sizes="74vh" priority />
           </div>
           <div className={`wrap pointer-events-none absolute inset-x-0 bottom-[max(2rem,5vh)] flex items-end justify-between gap-6 text-fg transition-[opacity,translate] duration-700 ${cue.words ? "opacity-100" : "translate-y-4 opacity-0"}`} role="status">
             <p className="city text-[clamp(3rem,11vw,10rem)]">{actor.name}</p>
