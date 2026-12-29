@@ -12,3 +12,5 @@ form.addEventListener('submit', async e => {
   if (ok) form.reset();
   state.textContent = ok ? 'Message envoyé. Merci.' : 'L’envoi a échoué. Votre texte est toujours là : réessayez dans un instant.';
 });
+// Inactif jusqu'ici : un clic trop rapide serait perdu sans rien dire.
+button.disabled = false;

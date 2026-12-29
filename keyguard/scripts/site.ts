@@ -73,7 +73,7 @@ const contactPage = () => page('Contact', `<p>Une question, un problème, une de
 <label for="objet">Sujet</label><select id="objet" name="objet"><option>Question ou problème</option><option>Faille de sécurité</option><option>Données personnelles</option></select>
 <label for="message">Message</label><textarea id="message" name="message" rows="8" maxlength="5000" required></textarea>
 <label for="email">Votre e-mail, si vous voulez une réponse</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email">
-<button type="submit">Envoyer</button><p role="status"></p></form>
+<button type="submit" disabled>Envoyer</button><p role="status"></p></form>
 <noscript><p>L’envoi demande JavaScript.</p></noscript>
 <p><a href="./confidentialite.html">Ce que devient votre message</a></p>
 <script type="module" src="./${contactFile}"></script>`);

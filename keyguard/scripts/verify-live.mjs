@@ -8,11 +8,13 @@ const url = (process.argv[2] ?? JSON.parse(readFileSync(`${root}site.config.json
 const sha = b => createHash('sha256').update(b).digest('hex');
 // Netlify gratuit ajoute aux pages un commentaire et sa balise, que la CSP empêche de s'exécuter. Rien d'autre n'est toléré.
 const added = /<script async src="\/\.netlify\/scripts\/[^"<>]*"[^<>]*>\s*<\/script>|<!-- This site is hosted on Netlify\.(?:(?!-->)[^<>])*-->/g;
-const flat = t => t.replace(/>\s+</g, '><').trim();
+// Netlify retire aussi du formulaire ses propres attributs, une fois lus.
+const flat = t => t.replace(/<form [^>]*name=["']contact["'][^>]*>/, '<form>').replace(/>\s+</g, '><').trim();
 const files = readdirSync(dist, { recursive: true }).map(String).filter(f => statSync(`${dist}/${f}`).isFile() && f !== '_headers');
 const bad = []; let tags = 0;
 const check = async f => {
-  const r = await fetch(`${url}/${f === 'index.html' ? '' : f}`, { cache: 'no-store' }), want = readFileSync(`${dist}/${f}`);
+  const get = () => fetch(`${url}/${f === 'index.html' ? '' : f}`, { cache: 'no-store' });
+  const r = await get().catch(get), /* une connexion perdue n'est pas une différence */ want = readFileSync(`${dist}/${f}`);
   if (!r.ok && f !== '404.html') { bad.push(`${f} : réponse ${r.status}`); return; }
   const got = Buffer.from(await r.arrayBuffer());
   if (f.endsWith('.html')) { const t = got.toString('utf8'); tags += t.match(added)?.length ?? 0; if (flat(t.replace(added, '')) !== flat(want.toString('utf8'))) bad.push(`${f} : contenu différent`); }
