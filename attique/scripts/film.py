@@ -307,10 +307,14 @@ def bound(names):
         em, a, b = new("Emission"), new("MixShader"), new("MixShader")
         em.inputs[0].default_value = (*shaders.lin("#FFD9A6")[:3], 1)
         em.inputs[1].default_value = 7
+        if m in PLANTS:  # un feuillage fin ne serait plus qu'un éclat blanc
+            edge.inputs[1].default_value = -1e6
         for x, y in ((d, edge.inputs[0]), (d, solid.inputs[0]), (edge.outputs[0], a.inputs[0]), (old, a.inputs[1]), (em.outputs[0], a.inputs[2]), (solid.outputs[0], b.inputs[0]), (new("BsdfTransparent").outputs[0], b.inputs[1]), (a.outputs[0], b.inputs[2]), (b.outputs[0], out.inputs["Surface"])):
             t.links.new(x, y)
 
 
+PLANTS = {q.material for o in nature for q in o.material_slots if q.material}
+PLANTS |= {m for m in bpy.data.materials if m.name.split(".")[0] in ("A set", "dark green", "green", "leef", "texture 2", "texture3", "white")}
 HOUSE = ("walls", "openings", "furniture", "slab", "floor", "roof", "site")
 building = clock(min(frames)) < 107
 if building:
