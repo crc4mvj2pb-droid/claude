@@ -9,6 +9,7 @@ import bpy
 import numpy as np
 from mathutils import Euler, Matrix, Vector
 
+import film_photo as Ph
 import shaders
 
 
@@ -40,16 +41,15 @@ def simple(name, color, rough=.5, bump=0, scale=40, spec=.4, metal=0.0):
     return n.done(n.principled(c, rough, n.bump(g, bump, .01) if bump else None, metal, spec))
 
 
-def cloth(name, color, weave=260, sheen=.25):
-    """Tissu : grain de tissage, plis larges et léger duvet rasant."""
-    n = shaders.Net(name)
-    p = n.pos()
-    fine, wide = n.noise(p, weave, 2), n.noise(p, 5, 4)
-    c = n.tint(shaders.lin(color), n.math("MULTIPLY", n.ramp(fine, .78, 1.18), n.ramp(wide, .86, 1.12)))
-    s = n.principled(c, .92, n.bump(n.math("ADD", n.math("MULTIPLY", fine, .25), wide), .55, .02), spec=.12)
-    if "Sheen Weight" in s.node.inputs:
-        s.node.inputs["Sheen Weight"].default_value = sheen
-    return n.done(s)
+def cloth(name, color, weave=0, sheen=.3):
+    """Tissu photographié, teinté ; `weave` : maille plus grosse."""
+    return Ph.textile(Ph.Photo(name), color, "weave.jpg" if weave else "fabric.linen.jpg", .8 if weave else .6, 1.6 if weave else 2.2, sheen)
+
+
+def oak_solid():
+    n = Ph.Photo("chene")
+    pic = n.img("wall.oak.jpg", n.at((1.1, 1.1, 1.1)))
+    return n.done(n.principled(n.tint(shaders.lin("#B48C5E"), n.relative(pic, .19, .9)), .42, n.soft(n.bump(n.gray(pic), .15, .003), .003)), "#B48C5E")
 
 
 def light(name, color, power):
@@ -157,7 +157,7 @@ class Flora:
             n = shaders.Net("graminee")
             rnd = n.n("ObjectInfo").outputs["Random"]
             im = next((q.image for m in parts[0].data.materials for q in m.node_tree.nodes if q.type == "TEX_IMAGE"), None)
-            c = n.n("MixRGB", {0: rnd, 1: shaders.lin("#56602F"), 2: shaders.lin("#857A48")}).outputs[0]
+            c = n.n("MixRGB", {0: rnd, 1: shaders.lin("#6E7A42"), 2: shaders.lin("#948C62")}).outputs[0]
             s = n.n("MixShader", {0: .4, 1: n.principled(c, .7, spec=.15), 2: n.n("BsdfTranslucent", {"Color": c}).outputs[0]}).outputs[0]
             if im:
                 s = n.n("MixShader", {0: n.math("GREATER_THAN", n.n("TexImage", {"Vector": n.uv}, image=im).outputs[1], .4), 1: n.n("BsdfTransparent").outputs[0], 2: s}).outputs[0]
@@ -206,8 +206,8 @@ def forest(fl, b, sun_axis=math.radians(-146), glade=7):
     for i, (x, y) in enumerate(spots(170, r0 + 4, r0 + 46, 1.2)):
         key, h = (("bush1", 1.5), ("bush1", 1.2), ("bush3", .8))[i % 3]
         fl.plant("rideau", key, h, (x, y, -.1), rnd.random() * math.tau, .7 + rnd.random() * .8)
-    for i, (x, y) in enumerate(spots(5200, r0 + 1, r0 + 60, 1.1, False)):
-        fl.tuft("rideau", "grass.glb", (x, y, -.12), .28 + rnd.random() * .4, rnd.random() * math.tau, 1.5)
+    for i, (x, y) in enumerate(spots(15000, r0 + 1, r0 + 62, 1.0, False)):
+        fl.tuft("rideau", "grass.glb", (x, y, -.12), .08 + rnd.random() ** 3 * .42, rnd.random() * math.tau, 2.6 - 1.2 * rnd.random())
 
 
 # ---------------------------------------------------------------- formes
@@ -300,17 +300,23 @@ def framed(name, center, w, h, facing, mat, frame):
     add(name, me)
 
 
+# Projecteurs du bassin : x, y, orientation.
+POOL = [(3.4, -14.25, math.pi), (7.0, -14.25, math.pi), (10.6, -14.25, math.pi), (5.2, -18.15, 0), (8.8, -18.15, 0)]
+
+
 def furnish(fl, tmp):
     F, X = "furniture|0|decor", "site|0|decor"
     rnd = random.Random(3)
-    linen, sand, navy, ochre, wool = cloth("lin", "#D8CDBB"), cloth("sable", "#BFA98A"), cloth("marine", "#23465E"), cloth("ocre", "#B97A3A"), cloth("laine", "#D9CFBE", 90, .5)
-    brass, black, oak = simple("laiton2", "#B98F4F", .28, metal=1.0), simple("noir2", "#151515", .45), next((m for m in bpy.data.materials if m.name.startswith("floor-oak")), simple("chene", "#B98A58", .5))
+    linen, sand, navy, ochre, wool = cloth("lin", "#D8CDBB"), cloth("sable", "#BFA98A"), cloth("marine", "#23465E"), cloth("ocre", "#B97A3A"), cloth("laine", "#CFC5B4", 90, .6)
+    brass, black, oak = simple("laiton2", "#B98F4F", .28, metal=1.0), simple("noir2", "#151515", .45), oak_solid()
     white, clay_pot, green_g, stone = simple("ceramique", "#EFEAE0", .3), simple("terre_cuite", "#A9694A", .85, .2), simple("verre_vert", "#4E6A57", .12, spec=.6), simple("gres", "#8D867B", .75, .3, 60)
     opal, bulb = light("opale", "#FFE2BC", 6), light("ampoule", "#FFDDB0", 32)
     n = shaders.Net("voilage")
     vm = n.done(n.n("MixShader", {0: .22, 1: n.n("MixShader", {0: .55, 1: n.principled(shaders.lin("#F2ECE0"), .95, spec=.05), 2: n.n("BsdfTranslucent", {"Color": shaders.lin("#F6EEDF")}).outputs[0]}).outputs[0], 2: n.n("BsdfTransparent").outputs[0]}).outputs[0])
     ob = bpy.data.objects
     chairs = [((x0, y - .24, .42), (x1, y + .24, .95)) for x0, x1 in ((1.6, 2.3), (2.9, 3.55)) for y in (-5.6, -6.25, -6.9)]
+    for o in [q for q in ob if q.name.startswith("furniture|0|") and q.type == "MESH" and "decor" not in q.name and "plinthe" not in q.name]:
+        cut_out(o, [((x0, y - .26, -.02), (x1, y + .26, .98)) for x0, x1 in ((1.6, 2.3), (2.9, 3.6)) for y in (-5.6, -6.25, -6.9)])
     cut_out(ob["furniture|0|fabric-linen"], [((10.8, -6.7, 0), (11.95, -3.8, 1.0))] + chairs + [((x - .3, -3.2, .6), (x + .3, -2.7, .8)) for x in (1.6, 2.3, 3.0)])
     cut_out(ob["furniture|0|fabric-blue"], [((11, -5, .4), (11.9, -4, 1))])
     # Canapé, plaid, coussins.
@@ -320,47 +326,47 @@ def furnish(fl, tmp):
         puff(F, (11.62, y, .73), (.27, .86, .56), linen, .36, (0, .2, 0), .014, i + 5)
     for y in (-3.84, -6.66):
         puff(F, (11.34, y, .4), (1.0, .24, .5), linen, .22, wrinkle=.004)
-    for (x, y, z), s, m, t in (((11.38, -4.2, .73), .5, navy, (.1, .5, .25)), ((11.36, -4.55, .7), .42, ochre, (-.1, .55, -.2)), ((11.38, -6.3, .73), .5, sand, (-.1, .5, -.3))):
-        puff(F, (x, y, z), (.17, s, s), m, .5, t, .02, int(s * 100))
+    def two(me):
+        me.materials.clear()
+        for m in (navy, ochre):
+            me.materials.append(m)
+        me.polygons.foreach_set("material_index", [int(q.center.x > .02) for q in me.polygons])
+    Ph.model(F, "decor.pillows", (11.27, -4.42, .55), -math.pi / 2, .92, split=two)
+    puff(F, (11.38, -6.3, .73), (.17, .5, .5), sand, .5, (-.1, .5, -.3), .02, 50)
     N = 26
     path = [(10.74 + .02 * math.sin(i), .12 + i * .06) for i in range(8)] + [(10.8 + i * .075, .575 + .012 * math.sin(i * 1.7)) for i in range(9)]
     vs = [(x, -5.75 + (j / N - .5) * .75 + .02 * math.sin(k * .8 + j * .5), z + .012 * math.sin(j * 1.1 + k * .5)) for k, (x, z) in enumerate(path) for j in range(N + 1)]
     add(F, mesh(F, vs, [(k * (N + 1) + j, k * (N + 1) + j + 1, (k + 1) * (N + 1) + j + 1, (k + 1) * (N + 1) + j) for k in range(len(path) - 1) for j in range(N)], ochre))
     puff(F, (9.95, -5.25, .018), (3.3, 3.9, .045), wool, .08, wrinkle=0)
-    # Fauteuil.
-    for c, s, t in (((8.1, -4.75, .36), (.78, .76, .24), (0, 0, .5)), ((7.83, -4.6, .68), (.24, .78, .66), (0, -.2, .5)), ((8.02, -4.38, .5), (.7, .17, .34), (0, 0, .5)), ((8.36, -5.04, .5), (.7, .17, .34), (0, 0, .5))):
-        puff(F, c, s, sand, .34, t, .008, 8)
-    for dx, dy in ((-.25, -.3), (.32, -.12), (-.2, .3), (.3, .3)):
-        lathe(F, [(.018, 0), (.022, .3)], oak, (8.08 + dx, -4.72 + dy, 0), 12)
+    # Fauteuils, enfilade, objets.
+    Ph.model(F, "chair.arm-modern", (8.05, -4.85, .03), math.pi / 2 - .35, tune=Ph.recolor(sat=.9))
+    Ph.model(F, "chair.lounge-midcentury", (8.15, -6.45, .03), math.pi / 2 + .35, .92)
+    Ph.model(F, "cabinet.wood-modern", (9.75, -3.98, 0), 0, (.86, .8, .95))
+    Ph.model(F, "decor.vase-ceramic", (9.05, -3.98, .645), .4, .95)
+    Ph.model(F, "decor.vase-brass", (10.45, -3.98, .645), .4, .62)
+    Ph.model(F, "plant.table", (10.15, -3.96, .645), .4, 1.1)
+    Ph.model(F, "table.side-low", (11.35, -7.15, 0), math.pi / 2, .9)
     # Table basse : livres, vase, bougeoir.
     slab(F, (9.95, -5.1, .34), (10.25, -4.9, .37), navy)
     slab(F, (9.98, -5.09, .37), (10.24, -4.91, .395), white)
     lathe(F, [(0, 0), (.09, .005), (.13, .06), (.125, .065), (.085, .015), (0, .012)], stone, (10.1, -5.5, .34))
     # Lampadaire et suspensions.
-    lathe(F, [(0, 0), (.16, 0), (.16, .02), (.012, .03), (.012, 1.5)], black, (11.6, -7.15, 0))
-    lathe(F, [(.2, 1.4), (.24, 1.4), (.19, 1.72), (.18, 1.72), (.2, 1.4)], opal, (11.6, -7.15, 0))
-    shade = [(.02, .24), (.05, .23), (.15, .12), (.19, 0), (.182, 0), (.14, .11), (.04, .2)]
-    for x, y, z in ((2.6, -5.55, 1.55), (2.6, -6.25, 1.55), (2.6, -6.95, 1.55), (1.8, -2.35, 1.7), (2.8, -2.35, 1.7)):
-        lathe(F, shade, brass if y < -4 else white, (x, y, z))
-        lathe(F, [(0, 0), (.04, .02), (.045, .05), (0, .09)], bulb, (x, y, z + .02), 16)
-        lathe(F, [(.004, 0), (.004, 2.8 - z - .22)], black, (x, y, z + .22), 8)
+    lathe(F, [(0, 0), (.16, 0), (.16, .02), (.012, .03), (.012, 1.5)], black, (11.62, -7.75, 0))
+    lathe(F, [(.2, 1.4), (.24, 1.4), (.19, 1.72), (.18, 1.72), (.2, 1.4)], opal, (11.62, -7.75, 0))
+    for x, y in ((2.6, -5.6), (2.6, -6.25), (2.6, -6.9), (1.8, -2.35), (2.8, -2.35)):
+        Ph.model(F, "light.pendant-modern", (x, y, 1.72), x + y, (.82, .82, 1.137), Ph.recolor(glow=.75))
     for x, y in ((1.5, -4.6), (4.5, -4.4), (6.5, -5), (6.5, -7.6), (9, -4.4), (9, -7.6), (4.5, -7.6), (5.2, -1.6), (3.4, -1.4), (1.3, -1.4)):
         lathe(F, [(0, 2.795), (.04, 2.795)], bulb, (x, y, 0), 16)
         lathe(F, [(.04, 2.794), (.055, 2.79), (.06, 2.8)], white, (x, y, 0), 20)
     # Chaises et tabourets.
     for sx, x in ((-1, 1.97), (1, 3.23)):
         for y in (-5.6, -6.25, -6.9):
-            puff(F, (x, y, .455), (.5, .48, .085), sand, .4, wrinkle=.004)
-            o = puff(F, (0, 0, 0), (.055, .5, .36), sand, .45, wrinkle=.004)
-            for v in o.data.vertices:
-                v.co.x -= sx * (v.co.y / .25) ** 2 * .07
-            o.data.transform(Matrix.Translation((x + sx * .24, y, .76)) @ Matrix.Rotation(sx * .12, 4, "Y"))
-            slab(F, (x + sx * .225, y - .012, .43), (x + sx * .24, y + .012, .66), black, .002)
+            Ph.model(F, "chair.shell-stacking", (x - sx * .02, y, 0), -sx * math.pi / 2 + rnd.uniform(-.07, .07), (.92, .92, .86), Ph.recolor(sat=.75, val=1.0))
     for x in (1.6, 2.3, 3.0):
         puff(F, (x, -2.95, .73), (.4, .38, .075), sand, .8, wrinkle=.003)
     # Table dressée.
     plate, glass_p = [(0, 0), (.09, .002), (.135, .018), (.13, .02), (.085, .006), (0, .005)], [(0, 0), (.03, 0), (.034, .1), (.031, .1), (.028, .006), (0, .006)]
-    clear = next((m for m in bpy.data.materials if m.name.startswith("glass")), green_g)
+    clear = next((m for m in bpy.data.materials if m.name.startswith("cy_glass")), green_g)
     for x, sx in ((2.33, 1), (2.87, -1)):
         for y in (-5.6, -6.25, -6.9):
             lathe(F, plate, white, (x, y, .765))
@@ -414,10 +420,8 @@ def furnish(fl, tmp):
         framed(F, (11.935, y, 1.62), .9, 1.2, -1, picture(f"estampe{i}", p), oak)
     for a, b in (((.32, -8.66), (.92, -8.66)), ((3.5, -8.66), (4.1, -8.66)), ((4.2, -8.66), (4.72, -8.66)), ((10.2, -8.66), (10.85, -8.66)), ((11.2, -8.66), (11.8, -8.66)), ((.36, -.98), (.36, -1.3)), ((.36, -4.2), (.36, -4.75))):
         curtain(F, a, b, .02, 2.72, vm, 6 if abs(a[0] - b[0]) > .3 else 4)
-    pot = [(0, 0), (.17, 0), (.23, .4), (.215, .4), (.2, .34), (0, .34)]
-    for x, y, key, h in ((10.95, -8.05, "ash1", 1.9), (6.25, -4.0, "bush1", 1.25)):
-        lathe(F, pot, stone, (x, y, 0))
-        fl.plant(F, key, h, (x, y, .33), x)
+    for x, y, f, k in ((10.95, -8.05, "plant.floor-tall", 1.35), (6.2, -4.05, "plant.floor-02", 1.25), (5.9, -.75, "plant.floor-tall", 1.2)):
+        Ph.model(F, f, (x, y, 0), x, k)
     # Terrasse : salon d'extérieur, bacs, lanternes ; transats au bord du bassin.
     puff(X, (13.6, -10.0, .22), (2.3, .85, .24), sand, .16, wrinkle=.002)
     for x in (13.05, 14.15):
@@ -427,7 +431,7 @@ def furnish(fl, tmp):
     slab(X, (13.1, -11.35, .3), (14.2, -10.85, .34), oak)
     for x in (13.2, 14.06):
         slab(X, (x, -11.3, 0), (x + .04, -10.9, .3), black)
-    for x, y, h, key in ((4.35, -9.55, 1.15, "bush1"), (10.72, -9.55, 1.15, "bush1"), (16.6, -9.6, 1.9, "ash1"), (-.7, -9.7, 1.7, "ash1")):
+    for x, y, h, key in ((3.2, -9.55, 1.15, "bush1"), (10.72, -9.55, 1.15, "bush1"), (16.6, -9.6, 1.9, "ash1"), (-.7, -9.7, 1.7, "ash1")):
         slab(X, (x - .26, y - .26, 0), (x + .26, y + .26, .5), stone, .015)
         fl.plant(X, key, h, (x, y, .48), x * 2)
     for x, y in ((3.6, -12.2), (9.0, -12.25), (9.3, -12.0), (12.6, -12.2), (-.4, -12.0)):
@@ -444,6 +448,12 @@ def furnish(fl, tmp):
         puff(X, (-.3, y, .33), (1.3, .7, .13), linen, .16, wrinkle=.004)
         puff(X, (-1.22, y, .52), (.75, .7, .13), linen, .16, (0, .62, 0), .004)
         puff(X, (-1.42, y, .78), (.3, .46, .12), sand, .5, (0, .62, 0), .012)
+    # Projecteurs immergés.
+    for x, y, a in POOL:
+        l = bpy.data.lights.new("Bassin", "AREA")
+        l.size, l.energy, l.color = .5, 60, (.72, .92, 1)
+        o = add("Bassin", l)
+        o.location, o.rotation_euler, o.visible_camera = (x, y, -.75), (math.pi / 2, 0, a), False
     # Massifs : graminées, fleurs, buissons, rochers.
     for (x0, x1, y0, y1), k in (((-3.3, -.6, -8.7, -1), 60), ((-2.5, 13.8, -20.6, -19.4), 110), ((17.6, 19.2, -9, 1), 60), ((13.6, 15.6, -19.4, -14.6), 45), ((14.5, 17.4, -13.9, -12.9), 26)):
         for i in range(k):

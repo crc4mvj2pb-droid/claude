@@ -28,6 +28,7 @@ const ease = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t); };
 const HEAD = 0.012, TAIL = 0.965;
 // L'exposant donne plus de défilement au plan qui prend vie qu'à la visite.
 const PACE = 1.25;
+const SPRING = 15;
 const frameAt = (p: number) => clamp((p - HEAD) / (TAIL - HEAD)) ** PACE * LAST;
 const progressAt = (f: number) => HEAD + (f / LAST) ** (1 / PACE) * (TAIL - HEAD);
 
@@ -38,7 +39,7 @@ const progressAt = (f: number) => HEAD + (f / LAST) ** (1 / PACE) * (TAIL - HEAD
 function player(cv: HTMLCanvasElement, dir: string) {
   const ctx = cv.getContext("2d", { alpha: false })!, list = film.frames, index = new Map(list.map((n, k) => [n, k]));
   const blobs = new Map<number, Blob>(), shots = new Map<number, ImageBitmap>(), busy = new Set<number>(), bad = new Set<number>(), abort = new AbortController();
-  const COARSE = 32, NEAR = 26, REACH = 240, LINES = 16; // en rangs de la liste ; téléchargements en parallèle
+  const COARSE = 48, NEAR = 24, REACH = 260, LINES = 16; // en rangs de la liste ; téléchargements en parallèle
   let want = 0, way = 1, shown = -1, loading = 0, dead = false;
   const near = (f: number) => { let a = 0, b = list.length - 1; while (a < b) { const m = (a + b) >> 1; if (list[m] < f) a = m + 1; else b = m; } return a && f - list[a - 1] < list[a] - f ? a - 1 : a; };
   let memo = [-1, 0]; const at = (f: number) => (memo[0] === f ? memo[1] : (memo = [f, near(f)])[1]);
@@ -91,7 +92,7 @@ export function Film({ children, end }: { children: React.ReactNode; end: React.
   useEffect(() => {
     const el = root.current!, calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const film = player(canvas.current!, innerWidth < 900 ? "film-s" : "film"), items = [...texts.current!.children] as HTMLElement[];
-    let raf = 0, cur = -1, then = performance.now();
+    let raf = 0, cur = -1, speed = 0, then = performance.now();
     const text = (f: number) => items.forEach((li, k) => {
       // Entrée et sortie des titres liées à la position : chaque ligne glisse derrière son cache, dans les deux sens.
       const a = CHAPTERS[k].at, b = k < END ? CHAPTERS[k + 1].at : Infinity, len = Math.min(7 * STEP, (Math.min(b, LAST) - a) * 0.34);
@@ -104,7 +105,9 @@ export function Film({ children, end }: { children: React.ReactNode; end: React.
       const b = el.getBoundingClientRect(), dt = Math.min(0.1, (now - then) / 1000); then = now;
       if (b.bottom < -innerHeight) return;
       const p = clamp(-b.top / (b.height - innerHeight));
-      cur = cur < 0 || calm || Math.abs(p - cur) < 0.00002 ? p : cur + (p - cur) * (1 - Math.exp(-dt * 11));
+      // La caméra a une masse : ressort amorti juste ce qu'il faut, elle part et s'arrête sans à-coup ni rebond.
+      if (cur < 0 || calm || (Math.abs(p - cur) < 0.00002 && Math.abs(speed) < 0.0002)) { cur = p; speed = 0; }
+      else { const gap = cur - p, k = Math.exp(-SPRING * dt), push = (speed + SPRING * gap) * dt; cur = p + (gap + push) * k; speed = (speed - SPRING * push) * k; }
       const f = frameAt(cur);
       film.seek(f); text(f);
       marks.current!.style.setProperty("--p", String((f / LAST) ** (1 / PACE)));

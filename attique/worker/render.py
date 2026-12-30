@@ -241,7 +241,7 @@ def settings(job):
     s.render.resolution_x, s.render.resolution_y = job["width"], job["height"]
     s.render.resolution_percentage = 100
     c = s.cycles
-    c.samples = job.get("samples", 96)
+    c.samples = job["samples"] if isinstance(job.get("samples"), int) else 96
     c.use_adaptive_sampling = True
     c.adaptive_threshold = .02
     c.use_denoising = True

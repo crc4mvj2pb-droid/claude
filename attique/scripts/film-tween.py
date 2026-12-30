@@ -12,7 +12,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix
 
-STEP, FINE = 12, 84  # vues par image du plan à la maison finie (jusqu'à l'image FINE) ; trois fois moins pendant la visite
+STEP, FINE = 12, 84  # vues par image du plan à la maison finie (jusqu'à l'image FINE) ; une sur deux pendant la visite
 src, out = sys.argv[1:3]
 # Rang (en vues) de chaque image rendue ; les fractions (« 033_67.png ») comptent aussi.
 have = sorted(round((int(f[:3]) + (int(f[4:6]) / 100 if len(f) > 7 else 0)) * STEP) for f in os.listdir(src) if f.endswith(".png"))
@@ -163,7 +163,7 @@ def save(im, path):
 prev = None
 for n in [n for n in have if first <= n <= last]:
     # Sans géométrie (la table, où les objets bougent), on n'invente rien.
-    todo = [i for i in range(prev[0] + 1, n) if i <= FINE * STEP or i % 4 == 0] if prev and prev[1] else []
+    todo = [i for i in range(prev[0] + 1, n) if i <= FINE * STEP or i % 2 == 0] if prev and prev[1] else []
     v = view(n) if exact(n) and (todo or n < last) else None
     for i in todo if v else ():
         if not os.path.exists(f"{out}/{i:04d}.png"):
