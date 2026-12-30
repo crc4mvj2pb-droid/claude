@@ -307,12 +307,11 @@ def bound(names):
         em, a, b = new("Emission"), new("MixShader"), new("MixShader")
         em.inputs[0].default_value = (*shaders.lin("#FFD9A6")[:3], 1)
         em.inputs[1].default_value = 7
-        if m in PLANTS:  # un feuillage fin ne serait plus qu'un éclat blanc
-            edge.inputs[1].default_value = -1e6
         for x, y in ((d, edge.inputs[0]), (d, solid.inputs[0]), (edge.outputs[0], a.inputs[0]), (old, a.inputs[1]), (em.outputs[0], a.inputs[2]), (solid.outputs[0], b.inputs[0]), (new("BsdfTransparent").outputs[0], b.inputs[1]), (a.outputs[0], b.inputs[2]), (b.outputs[0], out.inputs["Surface"])):
             t.links.new(x, y)
 
 
+# Les plantes du jardin poussent du sol au passage du front : découpées, leurs feuilles superposées épuiseraient les rebonds transparents.
 PLANTS = {q.material for o in nature for q in o.material_slots if q.material}
 PLANTS |= {m for m in bpy.data.materials if m.name.split(".")[0] in ("A set", "dark green", "green", "leef", "texture 2", "texture3", "white")}
 HOUSE = ("walls", "openings", "furniture", "slab", "floor", "roof", "site")
@@ -334,6 +333,8 @@ span = {}
 for o in house:
     q = [o.matrix_world @ Vector(c) for c in o.bound_box]
     span[o.name] = {"cx": min(v.x for v in q), "cz": min(v.z for v in q)}
+
+garden = {o.name for o in house if o.name.startswith("site|") and any(q.material in PLANTS for q in o.material_slots)}
 
 # Couche : axe, première et dernière image, bornes parcourues.
 SHOW = {"floor|0": ("cx", 70, 80, -1, 18), "walls|0": ("cz", 74, 87, -.2, 3.4), "openings|0": ("cz", 82, 91, -.1, 2.9), "furniture|0": ("cz", 84, 94, -.1, 3.3),
@@ -445,6 +446,9 @@ for frame in [q for q in frames if not os.path.exists(os.path.join(job["out"], f
         k = ease(t, a, b)
         lim = lo + (hi - lo) * k if k < 1 else 99
         o.hide_render = t <= a or lim <= span[o.name][ax]
+        if o.name in garden:
+            o.scale = base[o.name][1] * max(ease(lim, span[o.name][ax], span[o.name][ax] + 3.5), .001)
+            lim = 99
         if building:
             limit(o, **{ax: lim})
     for vs, a, b in leaves:
