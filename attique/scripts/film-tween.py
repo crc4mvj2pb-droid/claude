@@ -14,8 +14,9 @@ from mathutils import Matrix
 
 STEP, FINE = 12, 84  # vues par image du plan à la maison finie (jusqu'à l'image FINE) ; trois fois moins pendant la visite
 src, out = sys.argv[1:3]
-have = sorted(int(f[:3]) for f in os.listdir(src) if f.endswith(".png") and len(f) == 7)
-first, last = int(sys.argv[3]) if len(sys.argv) > 3 else have[0], int(sys.argv[4]) if len(sys.argv) > 4 else have[-1]
+# Rang (en vues) de chaque image rendue ; les fractions (« 033_67.png ») comptent aussi.
+have = sorted(round((int(f[:3]) + (int(f[4:6]) / 100 if len(f) > 7 else 0)) * STEP) for f in os.listdir(src) if f.endswith(".png"))
+first, last = int(sys.argv[3]) * STEP if len(sys.argv) > 3 else have[0], int(sys.argv[4]) * STEP if len(sys.argv) > 4 else have[-1]
 os.makedirs(out, exist_ok=True)
 
 
@@ -121,8 +122,8 @@ def shrink(im, w, h):
 
 
 def view(n):
-    img = pixels(f"{src}/{n:03d}.png")[..., :3]
-    z, m, f = geometry(n * STEP)
+    img = pixels(f"{src}/{name(n / STEP)}.png")[..., :3]
+    z, m, f = geometry(n)
     lo, hi = ring(z, np.minimum), ring(z, np.maximum)
     return dict(img=img, m=m, f=f, lo=lo, hi=hi, edge=(ring(ring(hi, np.maximum), np.maximum) / ring(ring(lo, np.minimum), np.minimum)) - 1)
 
@@ -161,22 +162,12 @@ def save(im, path):
 
 prev = None
 for n in [n for n in have if first <= n <= last]:
-    todo = []
-    for i in range(prev[0] * STEP + 1, n * STEP) if prev else ():
-        if i > FINE * STEP and i % 4:
-            continue
-        real = f"{src}/{name(i / STEP)}.png"
-        if os.path.exists(real):  # vue rendue pour de vrai
-            shutil.copy(real, f"{out}/{i:04d}.png")
-        elif exact(prev[0] * STEP):  # sans géométrie (la table, où les objets bougent), on n'invente rien
-            todo.append(i)
-    if exact(n * STEP) and (todo or n < last):
-        v = view(n)
-        for i in todo:
-            if not os.path.exists(f"{out}/{i:04d}.png"):
-                save(tween(prev[1], v, i, (i / STEP - prev[0]) / (n - prev[0])), f"{out}/{i:04d}.png")
-    else:
-        v = None
-    shutil.copy(f"{src}/{n:03d}.png", f"{out}/{n * STEP:04d}.png")
+    # Sans géométrie (la table, où les objets bougent), on n'invente rien.
+    todo = [i for i in range(prev[0] + 1, n) if i <= FINE * STEP or i % 4 == 0] if prev and prev[1] else []
+    v = view(n) if exact(n) and (todo or n < last) else None
+    for i in todo if v else ():
+        if not os.path.exists(f"{out}/{i:04d}.png"):
+            save(tween(prev[1], v, i, (i - prev[0]) / (n - prev[0])), f"{out}/{i:04d}.png")
+    shutil.copy(f"{src}/{name(n / STEP)}.png", f"{out}/{n:04d}.png")
     prev = (n, v)
     print("VUES", n, flush=True)
