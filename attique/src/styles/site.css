@@ -158,7 +158,7 @@
 .film-hint.on { visibility: visible; }
 .film-hint::before { content: ""; width: 1px; height: 2.1rem; background: linear-gradient(var(--lampe) 50%, rgb(255 255 255 / .3) 0) 0 0 / 1px 200%; animation: fil 1.9s var(--ease) infinite; }
 @keyframes fil { from { background-position: 0 100%; } to { background-position: 0 -100%; } }
-@media (max-width: 1180px) { .film-time span { display: none; } .film-time [aria-current] span { display: inline; } .film-time button:nth-last-child(2) span { position: absolute; right: .5rem; bottom: .5rem; } .film-time button:nth-last-child(2) { padding: 0; } }
+@media (max-width: 1180px) { .film-time span { display: none; } .film-time [aria-current] span { display: inline; } .film-time button:nth-last-child(2) span { position: absolute; right: calc(100% + .4rem); bottom: .5rem; } .film-time button:nth-last-child(2) { padding: 0; } }
 @media (max-width: 860px), (orientation: portrait) {
   .film { height: 2300vh; }
   .film picture, .film canvas { height: 66%; }
