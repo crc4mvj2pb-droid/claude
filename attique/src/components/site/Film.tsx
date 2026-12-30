@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import data from "./film.json";
 
-const film: { total: number; step: number; frames: number[] } = data;
+const film: { total: number; step: number; v: string; frames: number[] } = data;
 const LAST = film.total - 1, STEP = film.step;
 
 type Chapter = { at: number; label: string; a: string; b: string; text: string };
@@ -38,7 +38,7 @@ const progressAt = (f: number) => HEAD + (f / LAST) ** (1 / PACE) * (TAIL - HEAD
 function player(cv: HTMLCanvasElement, dir: string) {
   const ctx = cv.getContext("2d", { alpha: false })!, list = film.frames, index = new Map(list.map((n, k) => [n, k]));
   const blobs = new Map<number, Blob>(), shots = new Map<number, ImageBitmap>(), busy = new Set<number>(), bad = new Set<number>(), abort = new AbortController();
-  const COARSE = 32, NEAR = 26, REACH = 150; // en rangs de la liste
+  const COARSE = 32, NEAR = 26, REACH = 240, LINES = 16; // en rangs de la liste ; téléchargements en parallèle
   let want = 0, way = 1, shown = -1, loading = 0, dead = false;
   const near = (f: number) => { let a = 0, b = list.length - 1; while (a < b) { const m = (a + b) >> 1; if (list[m] < f) a = m + 1; else b = m; } return a && f - list[a - 1] < list[a] - f ? a - 1 : a; };
   let memo = [-1, 0]; const at = (f: number) => (memo[0] === f ? memo[1] : (memo = [f, near(f)])[1]);
@@ -51,7 +51,7 @@ function player(cv: HTMLCanvasElement, dir: string) {
   };
   const fetchOne = async (n: number) => {
     loading++; busy.add(n);
-    try { const r = await fetch(`/images/${dir}/${String(n).padStart(4, "0")}.webp`, { signal: abort.signal }); if (!r.ok) throw 0; blobs.set(n, await r.blob()); } catch { bad.add(n); }
+    try { const r = await fetch(`/images/${dir}/${String(n).padStart(4, "0")}.webp?v=${film.v}`, { signal: abort.signal }); if (!r.ok) throw 0; blobs.set(n, await r.blob()); } catch { bad.add(n); }
     loading--; busy.delete(n); if (!dead) { if (keep(n)) void decode(n); pump(); }
   };
   // Ordre de chargement : la vue demandée, la trame large, puis de plus en plus fin autour de la position, dans le sens du mouvement.
@@ -60,8 +60,8 @@ function player(cv: HTMLCanvasElement, dir: string) {
     return dist < 5 ? dist : k % COARSE === 0 ? 5 + dist / 60 : k % 4 === 0 ? 20 + dist / 6 : 30 + dist / 3;
   };
   const pump = () => {
-    if (dead || loading >= 12) return;
-    const todo = list.filter((n) => !blobs.has(n) && !busy.has(n) && !bad.has(n) && (index.get(n)! % 4 === 0 || Math.abs(index.get(n)! - at(want)) < REACH)).sort((a, b) => rank(a) - rank(b)).slice(0, 12 - loading);
+    if (dead || loading >= LINES) return;
+    const todo = list.filter((n) => !blobs.has(n) && !busy.has(n) && !bad.has(n) && (index.get(n)! % 4 === 0 || Math.abs(index.get(n)! - at(want)) < REACH)).sort((a, b) => rank(a) - rank(b)).slice(0, LINES - loading);
     for (const n of todo) void fetchOne(n);
   };
   const paint = () => {
@@ -120,7 +120,7 @@ export function Film({ children, end }: { children: React.ReactNode; end: React.
   return (
     <section ref={root} className="film on-dark" id="transformation" aria-label="Du plan à la maison">
       <div className="film-stage">
-        <picture><source media="(max-width: 899px)" srcSet="/images/film-s/0000.webp" /><img src="/images/film/0000.webp" alt="Plan de maison posé sur une table à dessin" fetchPriority="high" /></picture>
+        <picture><source media="(max-width: 899px)" srcSet={`/images/film-s/0000.webp?v=${film.v}`} /><img src={`/images/film/0000.webp?v=${film.v}`} alt="Plan de maison posé sur une table à dessin" fetchPriority="high" /></picture>
         <canvas ref={canvas} aria-hidden="true" />
         <ol className="film-text" ref={texts}>{CHAPTERS.map((c, k) => { const T = k ? "h2" : "h1"; return (
           <li key={c.label} inert={k !== step} style={{ visibility: k ? "hidden" : "visible" }}>
