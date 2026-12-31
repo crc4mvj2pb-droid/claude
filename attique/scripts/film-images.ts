@@ -11,7 +11,7 @@ sharp.concurrency(1);
 // Étalonnage de tirage photo : un peu plus de contraste et de chaleur, bords assombris, netteté rendue après réduction.
 const vignette = (w: number) => Buffer.from(`<svg width="${w}" height="${Math.round((w * 9) / 16)}" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="g" r="0.75"><stop offset="0.55" stop-color="#fff"/><stop offset="1" stop-color="#c4c8cf"/></radialGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`);
 const print = async (file: string, width: number, quality: number) => {
-  const flat = await sharp(file).removeAlpha().resize(width).linear([1.16, 1.14, 1.105], [-10, -10, -9]).sharpen({ sigma: 0.7, m1: 0.5, m2: 1 }).png({ compressionLevel: 0 }).toBuffer();
+  const flat = await sharp(file).removeAlpha().resize(width).linear([1.09, 1.07, 1.04], [-7, -7, -6]).sharpen({ sigma: 0.7, m1: 0.5, m2: 1 }).png({ compressionLevel: 0 }).toBuffer();
   return sharp(flat).composite([{ input: vignette(width), blend: "multiply" }]).modulate({ saturation: 1.08 }).webp({ quality, effort: 4 });
 };
 for (const [dir, width, quality] of [["film", 1600, 62], ["film-s", 860, 58]] as const) {
