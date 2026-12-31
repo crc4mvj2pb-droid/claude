@@ -44,7 +44,7 @@ const progressAt = (f: number) => HEAD + back(f) * (TAIL - HEAD);
 function player(cv: HTMLCanvasElement, dir: string) {
   const ctx = cv.getContext("2d", { alpha: false })!, list = film.frames, index = new Map(list.map((n, k) => [n, k]));
   const blobs = new Map<number, Blob>(), shots = new Map<number, ImageBitmap>(), busy = new Set<number>(), bad = new Set<number>(), abort = new AbortController();
-  const COARSE = 48, NEAR = 24, REACH = 260, LINES = 16; // en rangs de la liste ; téléchargements en parallèle
+  const COARSE = 48, NEAR = 24, REACH = 260, LINES = 36; // en rangs de la liste ; téléchargements en parallèle
   let want = 0, way = 1, shown = -1, loading = 0, dead = false;
   const near = (f: number) => { let a = 0, b = list.length - 1; while (a < b) { const m = (a + b) >> 1; if (list[m] < f) a = m + 1; else b = m; } return a && f - list[a - 1] < list[a] - f ? a - 1 : a; };
   let memo = [-1, 0]; const at = (f: number) => (memo[0] === f ? memo[1] : (memo = [f, near(f)])[1]);
@@ -59,7 +59,7 @@ function player(cv: HTMLCanvasElement, dir: string) {
   const seen: [number, number][] = [], light = new Set<number>(); let small = dir === "film-s", since = performance.now(), rest = 0;
   const gauge = (bytes: number) => {
     const t = performance.now(); seen.push([t, bytes]); while (t - seen[0][0] > 2000) seen.shift();
-    if (t - since < 700 || loading < LINES / 2) return;
+    if (t - since < 700 || loading < 8) return;
     const rate = seen.reduce((a, x) => a + x[1], 0) / Math.min(2000, t - since) / 1000; // Mo/s
     small = dir === "film-s" || (small ? rate < 5 : rate < 3.2);
   };
