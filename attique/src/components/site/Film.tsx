@@ -48,22 +48,37 @@ function player(cv: HTMLCanvasElement, dir: string) {
   let want = 0, way = 1, shown = -1, loading = 0, dead = false;
   const near = (f: number) => { let a = 0, b = list.length - 1; while (a < b) { const m = (a + b) >> 1; if (list[m] < f) a = m + 1; else b = m; } return a && f - list[a - 1] < list[a] - f ? a - 1 : a; };
   let memo = [-1, 0]; const at = (f: number) => (memo[0] === f ? memo[1] : (memo = [f, near(f)])[1]);
-  const keep = (n: number) => { const k = index.get(n)!; return k % COARSE === 0 || k === list.length - 1 || Math.abs(k - at(want)) <= NEAR * 1.6; };
+  const keep = (n: number) => { const k = index.get(n)!; return k % COARSE === 0 || k === list.length - 1 || (k % 12 === 0 && Math.abs(k - at(want)) <= 120) || Math.abs(k - at(want)) <= NEAR * 1.6; };
   // Les vues sont plus serrées du plan à la maison que pendant la visite : on raisonne en rangs, pas en numéros.
   const decode = async (n: number) => {
     if (busy.has(n) || shots.has(n)) return; busy.add(n);
     try { const b = await createImageBitmap(blobs.get(n)!); if (dead) b.close(); else { shots.set(n, b); paint(); } } catch { bad.add(n); }
     busy.delete(n);
   };
+  // Débit mesuré sur les deux dernières secondes : s'il ne suit pas, on charge la version légère, puis la pleine taille à l'arrêt.
+  const seen: [number, number][] = [], light = new Set<number>(); let small = dir === "film-s", since = performance.now(), rest = 0;
+  const gauge = (bytes: number) => {
+    const t = performance.now(); seen.push([t, bytes]); while (t - seen[0][0] > 2000) seen.shift();
+    if (t - since < 700 || loading < LINES / 2) return;
+    const rate = seen.reduce((a, x) => a + x[1], 0) / Math.min(2000, t - since) / 1000; // Mo/s
+    small = dir === "film-s" || (small ? rate < 5 : rate < 3.2);
+  };
+  const get = async (n: number, d: string) => { const r = await fetch(`/images/${d}/${String(n).padStart(4, "0")}.webp?v=${film.v}`, { signal: abort.signal }); if (!r.ok) throw 0; return r.blob(); };
   const fetchOne = async (n: number) => {
-    loading++; busy.add(n);
-    try { const r = await fetch(`/images/${dir}/${String(n).padStart(4, "0")}.webp?v=${film.v}`, { signal: abort.signal }); if (!r.ok) throw 0; blobs.set(n, await r.blob()); } catch { bad.add(n); }
+    if (!loading) { since = performance.now(); seen.length = 0; }
+    const d = small ? "film-s" : dir; loading++; busy.add(n);
+    try { const b = await get(n, d); blobs.set(n, b); gauge(b.size); if (d !== dir) light.add(n); } catch { bad.add(n); }
     loading--; busy.delete(n); if (!dead) { if (keep(n)) void decode(n); pump(); }
+  };
+  const sharpen = async (n: number) => {
+    if (dead || n !== want || !light.has(n) || busy.has(n)) return; busy.add(n);
+    try { const b = await get(n, dir), im = await createImageBitmap(b); blobs.set(n, b); light.delete(n); if (dead) im.close(); else { shots.get(n)?.close(); shots.set(n, im); if (shown === n) shown = -1; paint(); } } catch {}
+    busy.delete(n);
   };
   // Ordre de chargement : la vue demandée, la trame large, puis de plus en plus fin autour de la position, dans le sens du mouvement.
   const rank = (n: number) => {
     const k = index.get(n)!, d = (k - at(want)) * way, dist = d < 0 ? -d * 1.8 : d;
-    return dist < 5 ? dist : k % COARSE === 0 ? 5 + dist / 60 : k % 4 === 0 ? 20 + dist / 6 : 30 + dist / 3;
+    return dist < 5 ? dist : k % COARSE === 0 ? 5 + dist / 60 : k % 12 === 0 ? 9 + dist / 12 : k % 4 === 0 ? 14 + dist / 5 : 30 + dist / 3;
   };
   const pump = () => {
     if (dead || loading >= LINES) return;
@@ -73,6 +88,8 @@ function player(cv: HTMLCanvasElement, dir: string) {
   const paint = () => {
     let best = -1; for (const n of shots.keys()) if (best < 0 || Math.abs(n - want) < Math.abs(best - want)) best = n;
     if (best < 0 || best === shown) return;
+    // Une vue qui arrive en retard ne fait jamais repartir le film en arrière.
+    if (shown >= 0 && (best - shown) * way < 0 && (want - shown) * way >= 0) return;
     const im = shots.get(best)!, W = cv.width, H = cv.height, z = Math.max(W / im.width, H / im.height), w = im.width * z, h = im.height * z;
     ctx.drawImage(im, (W - w) / 2, (H - h) / 2, w, h); shown = best; cv.dataset.frame = String(best); cv.classList.add("on");
   };
@@ -80,7 +97,7 @@ function player(cv: HTMLCanvasElement, dir: string) {
   return {
     seek(f: number) {
       const n = list[near(f)]; if (n === last) return;
-      way = n >= last ? 1 : -1; last = want = n;
+      way = n >= last ? 1 : -1; last = want = n; clearTimeout(rest); rest = window.setTimeout(() => void sharpen(n), 220);
       paint();
       const c = at(n);
       for (let i = 0; i <= NEAR; i++) for (const q of i ? [list[c + i * way], i <= NEAR / 2 ? list[c - i * way] : undefined] : [list[c]]) if (q !== undefined && blobs.has(q)) void decode(q);
@@ -88,7 +105,7 @@ function player(cv: HTMLCanvasElement, dir: string) {
       pump();
     },
     size() { const r = Math.min(devicePixelRatio, 1.5); cv.width = Math.round(cv.clientWidth * r); cv.height = Math.round(cv.clientHeight * r); shown = -1; paint(); },
-    stop() { dead = true; abort.abort(); for (const b of shots.values()) b.close(); shots.clear(); blobs.clear(); },
+    stop() { dead = true; clearTimeout(rest); abort.abort(); for (const b of shots.values()) b.close(); shots.clear(); blobs.clear(); },
   };
 }
 
