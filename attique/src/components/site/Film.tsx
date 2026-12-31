@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import data from "./film.json";
 
-const film: { total: number; step: number; v: string; frames: number[] } = data;
+const film: { total: number; step: number; v: string; pace: number[]; frames: number[] } = data;
 const LAST = film.total - 1, STEP = film.step;
 
 type Chapter = { at: number; label: string; a: string; b: string; text: string };
@@ -26,11 +26,16 @@ const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t); };
 // Le film occupe tout le défilement, sauf un court temps d'arrêt au début et à la fin pour lire.
 const HEAD = 0.012, TAIL = 0.965;
-// L'exposant donne plus de défilement au plan qui prend vie qu'à la visite.
-const PACE = 1.25;
+// Rythme mesuré sur les images (scripts/film-images.ts) : courbe monotone et sans cassure entre les repères.
+const KNOTS = film.pace.length - 1, slope = film.pace.map((_, i, a) => { const l = i ? a[i] - a[i - 1] : a[1] - a[0], r = i < KNOTS ? a[i + 1] - a[i] : l; return (2 * l * r) / (l + r); });
+const along = (x: number) => {
+  const q = clamp(x) * KNOTS, i = Math.min(KNOTS - 1, Math.floor(q)), t = q - i, a = film.pace;
+  return a[i] * (1 + 2 * t) * (1 - t) ** 2 + slope[i] * t * (1 - t) ** 2 + a[i + 1] * t * t * (3 - 2 * t) + slope[i + 1] * t * t * (t - 1);
+};
+const back = (f: number) => { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (along(m) < f) a = m; else b = m; } return b; };
 const SPRING = 15;
-const frameAt = (p: number) => clamp((p - HEAD) / (TAIL - HEAD)) ** PACE * LAST;
-const progressAt = (f: number) => HEAD + (f / LAST) ** (1 / PACE) * (TAIL - HEAD);
+const frameAt = (p: number) => along((p - HEAD) / (TAIL - HEAD));
+const progressAt = (f: number) => HEAD + back(f) * (TAIL - HEAD);
 
 /**
  * Lecteur du film. Chaque position de défilement correspond à une vue, et une seule : rien n'est fondu.
@@ -110,7 +115,7 @@ export function Film({ children, end }: { children: React.ReactNode; end: React.
       else { const gap = cur - p, k = Math.exp(-SPRING * dt), push = (speed + SPRING * gap) * dt; cur = p + (gap + push) * k; speed = (speed - SPRING * push) * k; }
       const f = frameAt(cur);
       film.seek(f); text(f);
-      marks.current!.style.setProperty("--p", String((f / LAST) ** (1 / PACE)));
+      marks.current!.style.setProperty("--p", String(clamp((cur - HEAD) / (TAIL - HEAD))));
       setStep(CHAPTERS.reduce((s, c, k) => (f >= c.at ? k : s), 0));
     };
     film.size(); const size = () => film.size(); addEventListener("resize", size); raf = requestAnimationFrame(tick);
@@ -130,7 +135,7 @@ export function Film({ children, end }: { children: React.ReactNode; end: React.
             <T className="line"><span>{c.a}</span> <em>{c.b}</em></T><p className="line"><span>{c.text}</span></p>
             {(k === 0 || k === END) && <div className="line go"><span>{k ? end : children}</span></div>}
           </li>); })}</ol>
-        <nav ref={marks} className="film-time" aria-label="Chapitres du film">{CHAPTERS.map((c, k) => <button key={c.label} type="button" style={{ "--at": (c.at / LAST) ** (1 / PACE) } as React.CSSProperties} aria-current={k === step ? "step" : undefined} onClick={() => go(k)}><span>{c.label}</span></button>)}</nav>
+        <nav ref={marks} className="film-time" aria-label="Chapitres du film">{CHAPTERS.map((c, k) => <button key={c.label} type="button" style={{ "--at": +back(c.at).toFixed(4) } as React.CSSProperties} aria-current={k === step ? "step" : undefined} onClick={() => go(k)}><span>{c.label}</span></button>)}</nav>
         <p className={step === 0 ? "film-hint on" : "film-hint"} aria-hidden="true">Défilez pour construire</p>
       </div>
     </section>
